@@ -200,7 +200,6 @@ def validate(root: Path) -> tuple[list[str], dict[str, int]]:
 
     roster_names: list[str] = []
     roster_categories: list[str] = []
-    roster_by_name: dict[str, dict] = {}
     for index, item in enumerate(roster):
         if not isinstance(item, dict):
             errors.append(f"agency.json profile #{index + 1} is not an object")
@@ -218,10 +217,11 @@ def validate(root: Path) -> tuple[list[str], dict[str, int]]:
             category = ""
         roster_names.append(name)
         roster_categories.append(category)
-        roster_by_name[name] = item
 
     if len(roster_names) != len(set(roster_names)):
         errors.append("agency.json contains duplicate profile names")
+    if agency.get("orchestrator") not in set(roster_names):
+        errors.append("agency.json orchestrator is not in roster")
 
     if agency.get("profile_count") != len(roster_names):
         errors.append(
@@ -261,9 +261,16 @@ def validate(root: Path) -> tuple[list[str], dict[str, int]]:
         if extra:
             errors.append(f"profile directories missing from agency.json: {', '.join(extra)}")
 
+    def _skill_tree_bytes(sdir: Path) -> dict[str, bytes]:
+        return {
+            path.relative_to(sdir).as_posix(): path.read_bytes()
+            for path in sdir.rglob("*")
+            if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
+        }
+
     actual_skill_count = 0
     sourced_skill_count = 0
-    for name in roster_names:
+    for name in dict.fromkeys(roster_names):
         profile_dir = profiles_root / name
         distribution = scalar_fields(profile_dir / "distribution.yaml", errors)
         for field in REQUIRED_DISTRIBUTION_FIELDS:
@@ -287,7 +294,7 @@ def validate(root: Path) -> tuple[list[str], dict[str, int]]:
 
         skills_dir = profile_dir / "skills"
         actual_skills: list[str] = []
-        identity_trees: dict[str, dict[str, bytes]] = {}
+        identity_dirs: dict[str, Path] = {}
         if not skills_dir.is_dir():
             errors.append(f"missing skills directory: {skills_dir}")
         else:
@@ -312,15 +319,13 @@ def validate(root: Path) -> tuple[list[str], dict[str, int]]:
                     errors.append(
                         f"skill identity mismatch in {skill_file}: frontmatter={declared_name!r}, directory={skill_name!r}"
                     )
-                tree = {str(path.relative_to(skill_dir)): path.read_bytes()
-                        for path in skill_dir.rglob("*")
-                        if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"}
-                # Native Hermes deduplicates identical same-root copies. Exact
-                # seeding shadows preserve existing authored skill identities;
-                # different-content collisions still fail below.
-                if skill_name in identity_trees and identity_trees[skill_name] == tree:
-                    continue
-                identity_trees[skill_name] = tree
+                # Native Hermes deduplicates identical same-root copies. Only read
+                # skill bytes lazily when a duplicate skill_name actually occurs.
+                if skill_name in identity_dirs:
+                    if _skill_tree_bytes(identity_dirs[skill_name]) == _skill_tree_bytes(skill_dir):
+                        continue
+                else:
+                    identity_dirs[skill_name] = skill_dir
                 source_file = skill_dir / "SOURCE.md"
                 if source_file.exists():
                     sourced_skill_count += 1

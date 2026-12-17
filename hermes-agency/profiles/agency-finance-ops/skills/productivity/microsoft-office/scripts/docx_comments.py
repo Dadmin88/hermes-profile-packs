@@ -30,7 +30,7 @@ from docx import Document
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from lxml import etree
 
-from docx_common import iter_part_roots
+from docx_common import iter_all_paragraphs, iter_part_roots
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 COMMENTS_CT = ("application/vnd.openxmlformats-officedocument"
@@ -109,7 +109,6 @@ def _split_run(para, run_el, offset: int):
 
 def find_anchor_runs(doc, target: str):
     """Isolate `target`'s first occurrence into whole runs; return them."""
-    from docx_common import iter_all_paragraphs
     for para in iter_all_paragraphs(doc):
         full = para.text
         start = full.find(target)

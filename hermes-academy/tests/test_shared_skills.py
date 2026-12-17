@@ -201,34 +201,41 @@ class SharedSkillValidatorTests(unittest.TestCase):
         result = self._run_validator()
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_validator_detects_missing_canonical_source(self):
-        """Temporarily remove a canonical source and verify the validator catches it."""
+    def _run_validator_in_copy(self, mutate_fn):
         import shutil
-        skill_dir = ROOT / "shared-skills" / "academy-continuing-education"
-        backup = skill_dir / "SKILL.md.bak"
-        skill_file = skill_dir / "SKILL.md"
-        try:
-            skill_file.rename(backup)
-            result = self._run_validator()
-            self.assertEqual(result.returncode, 1)
-            self.assertIn("canonical source not found", result.stderr)
-        finally:
-            if backup.exists():
-                backup.rename(skill_file)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            academy_copy = tmp_root / "hermes-academy"
+            shutil.copytree(ROOT, academy_copy)
+            agency_src = ROOT.parent / "hermes-agency"
+            if agency_src.is_dir():
+                (tmp_root / "hermes-agency").symlink_to(agency_src)
+            mutate_fn(academy_copy)
+            return subprocess.run(
+                [sys.executable, str(academy_copy / "validate.py")],
+                cwd=academy_copy,
+                capture_output=True,
+                text=True,
+            )
+
+    def test_validator_detects_missing_canonical_source(self):
+        """Remove a canonical source in an isolated temp copy and verify the validator catches it."""
+        def mutate(copy_root: Path) -> None:
+            (copy_root / "shared-skills" / "academy-continuing-education" / "SKILL.md").unlink()
+        result = self._run_validator_in_copy(mutate)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("canonical source not found", result.stderr)
 
     def test_validator_detects_byte_mismatch(self):
-        """Corrupt a materialized copy and verify the validator catches it."""
-        target = ROOT / "profiles" / "academy-mathematics-professor" / "skills" / "teach-profile" / "SKILL.md"
-        if not target.is_file():
+        """Corrupt a materialized copy in an isolated temp copy and verify the validator catches it."""
+        rel = Path("profiles/academy-mathematics-professor/skills/teach-profile/SKILL.md")
+        if not (ROOT / rel).is_file():
             self.skipTest("teach-profile not yet materialized in academy-mathematics-professor")
-        original = target.read_bytes()
-        try:
-            target.write_text("corrupted content\n", encoding="utf-8")
-            result = self._run_validator()
-            self.assertEqual(result.returncode, 1)
-            self.assertIn("byte mismatch", result.stderr)
-        finally:
-            target.write_bytes(original)
+        def mutate(copy_root: Path) -> None:
+            (copy_root / rel).write_text("corrupted content\n", encoding="utf-8")
+        result = self._run_validator_in_copy(mutate)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("byte mismatch", result.stderr)
 
 
 if __name__ == "__main__":

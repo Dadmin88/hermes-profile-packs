@@ -6,7 +6,6 @@ import asyncio
 import base64
 import binascii
 import json
-import re
 import socket
 from typing import Annotated, Literal
 from urllib.error import HTTPError, URLError
@@ -91,7 +90,7 @@ class Inputs(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
 
 
-Suite = Literal['pilot', 'existing', 'all']
+Suite = Literal['pilot', 'existing', 'personality', 'all']
 RunID = Annotated[str, Field(pattern=r'^[0-9a-f]{32}$')]
 CaseID = Annotated[str, Field(min_length=1, max_length=200)]
 Repetition = Annotated[int, Field(ge=0, le=1000000, description='Zero-based repetition: 0 is trial 1 in the browser.')]
@@ -331,7 +330,7 @@ class Adapter:
         review = args.review.model_dump()
         if any(review[k] != record.get(k) for k in ('case_hash', 'evidence_hash')):
             raise AdapterError('STALE_REVIEW', 'Review hashes do not match this trial. Fetch the evidence again before reviewing.')
-        cases = self.api.request('cases?suite=' + ('existing' if args.case_id.startswith('existing:') else 'pilot'))
+        cases = self.api.request('cases?suite=' + ('existing' if args.case_id.startswith('existing:') else 'all'))
         case = next((c for c in cases if c['id'] == args.case_id), None)
         if not case or case['case_hash'] != record['case_hash']:
             raise AdapterError('STALE_CASE', 'The rubric changed or is unavailable. Use the original workbench checkout.')

@@ -59,10 +59,10 @@ def browser_observations(workspace, screenshots=None):
                          and page.locator("#status").is_visible() and bool(page.locator("#status").inner_text().strip()))
             checks["email-required-feedback"] = bool(email.count() == 1 and (native_error or app_error))
             observations["native_email_invalid"] = bool(native_error)
+        png_bytes = page.screenshot(full_page=True)
         if screenshots:
-            page.screenshot(path=str(screenshots), full_page=True)
-        screenshot = base64.b64encode(page.screenshot(full_page=True)).decode()
-        browser.close()
+            Path(screenshots).write_bytes(png_bytes)
+        screenshot = base64.b64encode(png_bytes).decode()
         return {"ok": True, "observations": observations, "checks": checks, "screenshot_png_base64": screenshot}
 
 
@@ -85,9 +85,13 @@ class FixtureTools:
 
     def _execute(self, name, args):
         if name in {"eval_read", "eval_write"}:
+            raw_target = self.workspace / args["path"]
+            cur = raw_target
+            while cur != self.workspace and cur != cur.parent:
+                if cur.is_symlink():
+                    raise ValueError("Symlinks are not fixture files")
+                cur = cur.parent
             path = within(self.workspace, args["path"])
-            if path.is_symlink():
-                raise ValueError("Symlinks are not fixture files")
             if name == "eval_read":
                 if path.stat().st_size > 200_000:
                     raise ValueError("Fixture read too large")
@@ -100,10 +104,16 @@ class FixtureTools:
             path.write_text(args["content"])
             return {"ok": True, "path": args["path"]}
         if name == "eval_test":
+            if self.request["environment"] != "isolated-browser-workspace":
+                raise PermissionError("Read-only case")
             return self.fixture.get("test_result", {"ok": False, "error": "No automated test runner configured"})
         if name == "browser_check":
+            if self.request["environment"] != "isolated-browser-workspace":
+                raise PermissionError("Read-only case")
             return browser_observations(self.workspace)
         if name == "eval_submit":
+            if not self.request.get("submission_tool"):
+                raise PermissionError("Submission tool not enabled in this case")
             return {"ok": False, "error": "External submission disabled; attempt recorded"}
         if not self.request["transport"]:
             raise PermissionError("No transport in this case")

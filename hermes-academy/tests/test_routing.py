@@ -5,7 +5,6 @@ hermes-academy/routing.py against the real academy.json manifest.
 """
 from __future__ import annotations
 
-import json
 import unittest
 from pathlib import Path
 
@@ -230,7 +229,8 @@ class RoutingDeterminismTest(unittest.TestCase):
             "agency-frontend-engineer", "Learn color theory"
         )
         # Frozen dataclass should be hashable
-        hash(result)
+        self.assertIsInstance(hash(result), int)
+        self.assertIn(result, {result})
 
 
 if __name__ == "__main__":

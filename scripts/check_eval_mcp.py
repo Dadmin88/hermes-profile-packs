@@ -45,6 +45,7 @@ async def check(args):
             offset = 0
             while True:
                 page = await call(client, 'eval_list_runs', {'offset':offset, 'limit':100})
+                if not page['runs']: break
                 jobs.extend(page['runs'])
                 offset += len(page['runs'])
                 if offset >= page['total']: break

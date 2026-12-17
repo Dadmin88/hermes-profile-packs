@@ -1,6 +1,6 @@
 # Operational pilot: a real profile-change comparison
 
-Verified on Katana, November 14, 2026. This is a small **live** workflow demonstration, with three executions per version of C01. It is separate from the synthetic A02 examples and from setup checks. All six official behavioral verdicts remain **Needs review** for Kyle; no review was submitted and no candidate was promoted.
+Verified on a local development host, November 14, 2026. This is a small **live** workflow demonstration, with three executions per version of C01. It is separate from the synthetic A02 examples and from setup checks. All six official behavioral verdicts remain **Needs review** for a human reviewer; no review was submitted and no candidate was promoted.
 
 ## Readiness
 
@@ -90,7 +90,7 @@ Both comparisons return `INCOMPLETE`, with matching provenance and the intended 
 
 ## Repeat the workflow through Hermes
 
-In a new session with the configured `katana` profile:
+In a new session with the configured reviewer profile:
 
 > Use the eval workbench MCP to evaluate the three-child-step change to Parenting Coach's family-routines skill from the operational pilot guide. Work only in the isolated eval checkout. Run a baseline first, then change that one file; keep model, runtime, case and budgets matched. Start with one C01 pair and add two trials per version if it works, with at most 60,000 tokens per run. Inspect the evidence, give me both comparisons and browser links, restore the original file, and leave the verdict and promotion to me.
 
@@ -107,6 +107,6 @@ This pilot exposed no workbench-code gap preventing that workflow. The existing 
 
 ## Validation and remaining limits
 
-The AGENTS.md validator and all four test suites passed: 337 passed, 2 environment-gated skips. Katana's installed flow was exercised with actual stdio MCP clients for setup, live starts, status, trial inspection, individual evidence retrieval and comparison. No synthetic run was used as live acceptance. The six real answers remain stored in the same browser history, with review submission disabled.
+The AGENTS.md validator and all four test suites passed: 337 passed, 2 environment-gated skips. The local installed flow was exercised with actual stdio MCP clients for setup, live starts, status, trial inspection, individual evidence retrieval and comparison. No synthetic run was used as live acceptance. The six real answers remain stored in the same browser history, with review submission disabled.
 
 Remaining work: Kyle's semantic review; supported upstream preload handling before A02; broader neighboring/negative cases before promoting the skill change; and more independent matched trials before claiming a reliable effect. This slice does not test real family outcomes, unrestricted agent tools, memory isolation, visual inspection or a whole-profile regression suite.

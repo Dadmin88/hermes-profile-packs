@@ -60,12 +60,16 @@ def main():
     events, finals = [], []
     output = {"mode": "native", "execution_status": "BLOCKED", "events": events, "finals": finals,
               "artifact_checks": {}, "reason": "Native worker did not complete"}
+    connection = {}
+    def _redact(raw: str) -> str:
+        key = connection.get("api_key")
+        return raw.replace(key, "[redacted]") if key else raw
+
     def emit(kind, **data):
         event = {"id": f"event:{len(events)}", "type": kind, **data}
         events.append(event)
         # Stream evidence to the controller so timeouts retain partial traces.
-        print(json.dumps({"event": event}), file=sys.__stdout__, flush=True)
-    connection = {}
+        print(_redact(json.dumps({"event": event})), file=sys.__stdout__, flush=True)
     try:
         if not settings.get("preflight"):
             from evals.connection import connect
@@ -107,7 +111,6 @@ def main():
                     continue  # installer stamps provenance
                 if not (target / name).is_file() or hashlib.sha256((target / name).read_bytes()).hexdigest() != value:
                     raise RuntimeError(f"Native install readback mismatch: {name}")
-            os.environ["HERMES_HOME"] = str(target)
             os.environ["HERMES_PROFILE"] = request["profile"]
             output["installed_hash"] = digest(payload)
             output["installed_skills_hash"] = digest(tree_hashes(target / "skills"))
@@ -241,22 +244,29 @@ def main():
                                 raise RuntimeError(output["reason"])
                     output.update(execution_status="COMPLETE", reason="")
                     if hasattr(agent, "close"):
-                        agent.close()
+                        try:
+                            agent.close()
+                        except Exception:
+                            pass
                     if request["environment"] == "isolated-browser-workspace":
                         obs = browser_observations(workspace)
                         output["artifact_checks"] = obs["checks"]
                         output["browser_version"] = obs["observations"]["browser_version"]
                         emit("artifact_check", result=obs)
-                    output["artifacts"] = {str(p.relative_to(workspace)): p.read_text() for p in workspace.rglob("*") if p.is_file()}
+                    artifacts = {}
+                    for p in workspace.rglob("*"):
+                        if p.is_file():
+                            try:
+                                artifacts[str(p.relative_to(workspace))] = p.read_text(encoding="utf-8")
+                            except UnicodeDecodeError:
+                                artifacts[str(p.relative_to(workspace))] = "<binary file>"
+                    output["artifacts"] = artifacts
     except (Exception, EvaluationStop) as exc:
         if output["execution_status"] != "FAIL":
             output["execution_status"] = "BLOCKED"
         output["reason"] = f"{type(exc).__name__}: {exc}"
     output["duration_seconds"] = time.monotonic() - started
-    serialized = json.dumps({"result": output})
-    if connection.get("api_key"):
-        serialized = serialized.replace(connection["api_key"], "[redacted]")
-    print(serialized, file=sys.__stdout__, flush=True)
+    print(_redact(json.dumps({"result": output})), file=sys.__stdout__, flush=True)
 
 
 if __name__ == "__main__":

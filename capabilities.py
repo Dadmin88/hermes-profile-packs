@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import copy
 import csv
 import hashlib
 import io
@@ -20,6 +21,8 @@ ROOT = Path(__file__).resolve().parent
 NARROW = {'hermes-wear', 'agency-orchestrator', 'academy-dean', 'council-steward'}
 GUIDE = 'skills/capabilities/profile-capabilities'
 SHA = re.compile(r'^[0-9a-f]{40}$')
+SHA256 = re.compile(r'^[0-9a-f]{64}$')
+EXCLUDED_PARTS = {'__pycache__', '.pytest_cache'}
 
 
 def load_json(path: Path):
@@ -30,9 +33,29 @@ def json_text(value) -> str:
     return json.dumps(value, indent=2, ensure_ascii=False) + '\n'
 
 
-def file_hash(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def bytes_hash(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
 
+
+def file_hash(path: Path) -> str:
+    return bytes_hash(path.read_bytes())
+
+
+def _is_packageable_file(path: Path, rel: Path, *, exclude_tests: bool = False) -> bool:
+    if not path.is_file() or path.is_symlink():
+        return False
+    if any(part in EXCLUDED_PARTS for part in rel.parts) or path.suffix == '.pyc':
+        return False
+    if exclude_tests and rel.parts and rel.parts[0] == 'tests':
+        return False
+    return True
+
+
+def _is_safe_rel_path(value: str) -> bool:
+    if not isinstance(value, str) or not value:
+        return False
+    p = Path(value)
+    return not p.is_absolute() and '..' not in p.parts
 
 
 def load_personalities(root: Path, expected: dict[str, str]) -> dict[str, dict[str, str]]:
@@ -58,6 +81,7 @@ def load_personalities(root: Path, expected: dict[str, str]) -> dict[str, dict[s
         result[source.stem] = value
     return result
 
+
 def source_profiles(root: Path) -> dict[str, str]:
     result = {}
     for pack in load_json(root / 'packs.json')['packs']:
@@ -67,6 +91,46 @@ def source_profiles(root: Path) -> dict[str, str]:
             result[row['name']] = str(Path(pack['path']) / 'profiles' / row['name'])
     result['hermes-wear'] = 'hermes-wear'
     return result
+
+
+def _validate_integrations(integrations: dict) -> None:
+    """Validate all reviewed plugin and MCP templates once up front."""
+    expected_entrypoints = {
+        'pixelorama': '<pixelorama-mcp-checkout>/mcp-server/dist/index.js',
+        'aseprite': '<aseprite-mcp-checkout>/build/index.js',
+    }
+    for name, item in integrations.get('plugins', {}).items():
+        if not SHA.fullmatch(item.get('commit', '')):
+            raise ValueError('plugin requires immutable pin: ' + item.get('name', name))
+    for name, item in integrations.get('mcps', {}).items():
+        cfg = item['config']
+        if cfg.get('enabled') is not False or cfg.get('sampling', {}).get('enabled') is not False:
+            raise ValueError('integration auto-activation/sampling: ' + item.get('name', name))
+        if item.get('transport') == 'local-stdio':
+            entrypoint = expected_entrypoints.get(item['name'])
+            tools = cfg.get('tools', {})
+            allowlist = tools.get('include')
+            if (not entrypoint or not SHA.fullmatch(item.get('commit', ''))
+                    or cfg.get('command') != 'node' or cfg.get('args') != [entrypoint]
+                    or 'url' in cfg or cfg.get('env') or cfg.get('cwd')
+                    or cfg.get('trust') != 'untrusted'
+                    or cfg.get('elicitation', {}).get('enabled') is not False
+                    or cfg.get('supports_parallel_tool_calls') is not False
+                    or tools.get('resources') is not False or tools.get('prompts') is not False
+                    or not isinstance(allowlist, list) or not allowlist
+                    or any(not isinstance(tool, str) or not re.fullmatch(r'[a-z][a-z0-9_]*', tool)
+                           for tool in allowlist)
+                    or set(allowlist).intersection(item['required_tool_exclusions'])):
+                raise ValueError('invalid reviewed local MCP template: ' + item['name'])
+        else:
+            if not str(cfg.get('url', '')).startswith('https://') or 'command' in cfg:
+                raise ValueError('invalid reviewed HTTPS MCP template: ' + item['name'])
+            if 'catalog_commit' in item and not SHA.fullmatch(str(item['catalog_commit'])):
+                raise ValueError('invalid HTTPS MCP catalog_commit: ' + item['name'])
+            if 'manifest_sha256' in item and not SHA256.fullmatch(str(item['manifest_sha256'])):
+                raise ValueError('invalid HTTPS MCP manifest_sha256: ' + item['name'])
+        if cfg.get('headers') or cfg.get('env'):
+            raise ValueError('credential-bearing MCP seed: ' + item['name'])
 
 
 def render_outputs(root: Path, data: dict) -> dict[Path, bytes]:
@@ -91,7 +155,33 @@ def render_outputs(root: Path, data: dict) -> dict[Path, bytes]:
         raise ValueError('invalid explicitly preserved native config seeds')
     lock = load_json(root / 'capabilities/skills.lock.json')['skills']
     integrations = load_json(root / 'capabilities/integrations.json')
-    outputs = {}
+    _validate_integrations(integrations)
+
+    # Read and hash canonical skill trees once, reusing cached bytes across profiles.
+    skill_bytes_cache: dict[str, dict[str, bytes]] = {}
+    for name, record in lock.items():
+        if not SHA.fullmatch(record['commit']):
+            raise ValueError('unresolved skill pin: ' + name)
+        if not _is_safe_rel_path(record.get('install_path', '')):
+            raise ValueError('unsafe skill install_path: ' + name)
+        tree = root / 'capabilities/skills' / name
+        actual_hashes: dict[str, str] = {}
+        cached_files: dict[str, bytes] = {}
+        for p in sorted(tree.rglob('*')):
+            if p.is_symlink():
+                raise ValueError('symlink in canonical skill tree: ' + name)
+            rel = p.relative_to(tree)
+            if not _is_packageable_file(p, rel, exclude_tests=True):
+                continue
+            raw = p.read_bytes()
+            rel_posix = rel.as_posix()
+            cached_files[rel_posix] = raw
+            actual_hashes[rel_posix] = bytes_hash(raw)
+        if actual_hashes != record['files'] or not (tree / 'LICENSE').is_file():
+            raise ValueError('canonical skill hash/license drift: ' + name)
+        skill_bytes_cache[name] = cached_files
+
+    outputs: dict[Path, bytes] = {}
     table = ['# Complete capability matrix', '',
              'Every public profile is included. Supplemental skills are shipped on demand; all external integrations are disabled opt-ins. Existing role-owned jobs remain unchanged.', '',
              '| Profile | Supplemental skills | Optional plugins | Optional MCPs |',
@@ -99,14 +189,7 @@ def render_outputs(root: Path, data: dict) -> dict[Path, bytes]:
     csv_buffer = io.StringIO(newline='')
     writer = csv.writer(csv_buffer, lineterminator='\n')
     writer.writerow(['profile', 'pack', 'skills', 'plugins', 'mcps', 'decision'])
-    for name, record in lock.items():
-        if not SHA.fullmatch(record['commit']):
-            raise ValueError('unresolved skill pin: ' + name)
-        tree = root / 'capabilities/skills' / name
-        actual = {str(p.relative_to(tree)): file_hash(p) for p in tree.rglob('*')
-                  if p.is_file() and '__pycache__' not in p.parts and '.pytest_cache' not in p.parts and p.suffix != '.pyc'}
-        if actual != record['files'] or not (tree / 'LICENSE').is_file():
-            raise ValueError('canonical skill hash/license drift: ' + name)
+
     for row in records:
         name = row['profile']
         if row['path'] != expected[name]:
@@ -127,20 +210,27 @@ def render_outputs(root: Path, data: dict) -> dict[Path, bytes]:
             skill = selected['name']
             if skill not in lock or skill in row['existing_skills']:
                 raise ValueError('unreviewed or duplicate skill: ' + name + '/' + skill)
-            src = root / 'capabilities/skills' / skill
             destination = Path(lock[skill]['install_path'])
-            for rel in lock[skill]['files']:
-                outputs[target / destination / rel] = (src / rel).read_bytes()
+            cached_files = skill_bytes_cache[skill]
+            for rel, raw in cached_files.items():
+                outputs[target / destination / rel] = raw
         for shadow in row.get('seed_shadows', []):
             if shadow['name'] not in row['existing_skills']:
                 raise ValueError('seeding shadow must preserve a role-owned skill: ' + name)
+            if not _is_safe_rel_path(shadow.get('source', '')) or not _is_safe_rel_path(shadow.get('destination', '')):
+                raise ValueError('unsafe seeding shadow path: ' + name)
             source = target / shadow['source']
             destination = target / shadow['destination']
+            if not source.is_dir() or source.is_symlink():
+                raise ValueError('missing or unsafe seeding shadow source: ' + name)
             if not shadow['destination'].startswith('skills/') or source == destination:
                 raise ValueError('invalid seeding shadow destination: ' + name)
             for item in source.rglob('*'):
-                if item.is_file() and '__pycache__' not in item.parts and item.suffix != '.pyc':
-                    outputs[destination / item.relative_to(source)] = item.read_bytes()
+                if item.is_symlink():
+                    raise ValueError('symlink in seeding shadow source: ' + name)
+                rel = item.relative_to(source)
+                if _is_packageable_file(item, rel):
+                    outputs[destination / rel] = item.read_bytes()
         catalog = {'profile': name, 'role': row['role'], 'reason': row['reason'],
                    'skills': row['skills'], 'plugins': [], 'mcps': [],
                    'seed_shadows': row.get('seed_shadows', [])}
@@ -151,52 +241,24 @@ def render_outputs(root: Path, data: dict) -> dict[Path, bytes]:
                     raise ValueError('unreviewed integration: ' + selected['name'])
                 item = {**item, 'reason': selected['reason']}
                 if kind == 'plugins':
-                    if not SHA.fullmatch(item['commit']):
-                        raise ValueError('plugin requires immutable pin: ' + item['name'])
                     item['install_command'] = ['hermes', '-p', name, 'plugins', 'install', item['identifier'],
                                                '--ref', item['commit'], '--no-enable', '--no-deps']
-                else:
-                    cfg = item['config']
-                    if cfg.get('enabled') is not False or cfg.get('sampling', {}).get('enabled') is not False:
-                        raise ValueError('integration auto-activation/sampling: ' + item['name'])
-                    if item.get('transport') == 'local-stdio':
-                        expected_entrypoints = {
-                            'pixelorama': '<pixelorama-mcp-checkout>/mcp-server/dist/index.js',
-                            'aseprite': '<aseprite-mcp-checkout>/build/index.js',
-                        }
-                        entrypoint = expected_entrypoints.get(item['name'])
-                        tools = cfg.get('tools', {})
-                        allowlist = tools.get('include')
-                        patch = target / item['setup_patch']
-                        if (not patch.is_file() or file_hash(patch) != item['setup_patch_sha256']
-                                or not entrypoint or not SHA.fullmatch(item.get('commit', ''))
-                                or cfg.get('command') != 'node' or cfg.get('args') != [entrypoint]
-                                or 'url' in cfg or cfg.get('env') or cfg.get('cwd')
-                                or cfg.get('trust') != 'untrusted'
-                                or cfg.get('elicitation', {}).get('enabled') is not False
-                                or cfg.get('supports_parallel_tool_calls') is not False
-                                or tools.get('resources') is not False or tools.get('prompts') is not False
-                                or not isinstance(allowlist, list) or not allowlist
-                                or any(not isinstance(tool, str) or not re.fullmatch(r'[a-z][a-z0-9_]*', tool)
-                                       for tool in allowlist)
-                                or set(allowlist).intersection(item['required_tool_exclusions'])):
-                            raise ValueError('invalid reviewed local MCP template: ' + item['name'])
-                    elif not str(cfg.get('url', '')).startswith('https://') or 'command' in cfg:
-                        raise ValueError('invalid reviewed HTTPS MCP template: ' + item['name'])
-                    if cfg.get('headers') or cfg.get('env'):
-                        raise ValueError('credential-bearing MCP seed: ' + item['name'])
+                elif item.get('transport') == 'local-stdio':
+                    patch = target / item['setup_patch']
+                    if not patch.is_file() or file_hash(patch) != item['setup_patch_sha256']:
+                        raise ValueError('invalid reviewed local MCP template: ' + item['name'])
                 catalog[kind].append(item)
         guide = target / GUIDE
         outputs[guide / 'references/catalog.json'] = json_text(catalog).encode()
         # These two role-specific seeds preserve existing native execution
         # restrictions (notably Wear's disabled execution toolsets). Never
         # replace them with personality-only config.
-        config_seed = json.loads(json_text(preserved_config_seeds[name])) if name in preserved_config_seeds else {}
+        config_seed = copy.deepcopy(preserved_config_seeds[name]) if name in preserved_config_seeds else {}
         if row['mcps']:
             seed = {'mcp_servers': {m['name']: m['config'] for m in catalog['mcps']}}
             outputs[guide / 'references/mcp-servers.json'] = json_text(seed).encode()
             if row.get('config_seed', False):
-                config_seed = seed
+                config_seed['mcp_servers'] = seed['mcp_servers']
         personality = personalities.get(name)
         if config_seed or personality:
             # Native Hermes accepts JSON as YAML; never discard a reviewed MCP seed
@@ -261,38 +323,78 @@ Installing this pack does not widen role authority or tool permissions. Council 
     return outputs
 
 
-def run(root: Path = ROOT, *, check: bool = True) -> list[str]:
-    data = load_json(root / 'capabilities/profiles.json')
+def _validate_skill_indexes(root: Path, profiles: list[dict]) -> list[str]:
+    errors = []
+    for row in profiles:
+        for index in (root / row['path'] / 'skills').rglob('SKILL.md'):
+            text = index.read_text(encoding='utf-8')
+            parts = text.split('---', 2) if text.startswith('---') else []
+            header = parts[1] if len(parts) == 3 else ''
+            match = re.search(r'^name:\s*["\']?([a-z0-9-]+)["\']?\s*$', header, re.M)
+            if index.is_symlink() or not match or match[1] != index.parent.name:
+                errors.append('skill identity/symlink violation: ' + str(index.relative_to(root)))
+    return errors
+
+
+def _prune_empty_dirs(base: Path) -> None:
+    if not base.is_dir():
+        return
+    for d in sorted((p for p in base.rglob('*') if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
+        try:
+            d.rmdir()
+        except OSError:
+            pass
+    try:
+        base.rmdir()
+    except OSError:
+        pass
+
+
+def run(root: Path = ROOT, *, check: bool = True, data: dict | None = None) -> list[str]:
+    if data is None:
+        data = load_json(root / 'capabilities/profiles.json')
     outputs = render_outputs(root, data)
     errors = []
     baseline = load_json(root / 'capabilities/baseline.json')['profile_source_files']
+    for row in data['profiles']:
+        soul_rel = (Path(row['path']) / 'SOUL.md').as_posix()
+        if soul_rel not in baseline:
+            errors.append('profile missing baseline protection: ' + soul_rel)
     for relative, digest in baseline.items():
         path = root / relative
         if not path.is_file() or file_hash(path) != digest:
             errors.append('original profile functionality changed: ' + relative)
-    for row in data['profiles']:
-        for index in (root / row['path'] / 'skills').rglob('SKILL.md'):
-            text = index.read_text(encoding='utf-8')
-            header = text.split('---', 2)[1] if text.startswith('---') else ''
-            match = re.search(r'^name:\s*[\"\']?([a-z0-9-]+)[\"\']?\s*$', header, re.M)
-            if index.is_symlink() or not match or match[1] != index.parent.name:
-                errors.append('skill identity/symlink violation: ' + str(index.relative_to(root)))
+    if check:
+        errors.extend(_validate_skill_indexes(root, data['profiles']))
     if errors:
         return errors  # Never regenerate over drift in original authored source.
+
     for path, content in outputs.items():
         if check:
             if not path.is_file() or path.read_bytes() != content:
                 errors.append('missing/stale generated artifact: ' + str(path.relative_to(root)))
         else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(content)
+            if not path.is_file() or path.read_bytes() != content:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+
+    output_keys = outputs.keys()
     for row in data['profiles']:
         bases = [p for p in (root / row['path'] / 'skills').iterdir()
                  if p.is_dir() and p.name not in row['existing_skills']]
         actual = {p for base in bases for p in base.rglob('*')
-                  if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc'}
-        extra = actual - set(outputs)
-        errors.extend('unexpected supplemental file: ' + str(p.relative_to(root)) for p in sorted(extra))
+                  if _is_packageable_file(p, p.relative_to(base))}
+        extra = actual - output_keys
+        if check:
+            errors.extend('unexpected supplemental file: ' + str(p.relative_to(root)) for p in sorted(extra))
+        else:
+            for p in sorted(extra):
+                p.unlink()
+            for base in bases:
+                _prune_empty_dirs(base)
+
+    if not check:
+        errors.extend(_validate_skill_indexes(root, data['profiles']))
     return errors
 
 
@@ -304,18 +406,19 @@ def main() -> int:
     if args.check and args.write:
         parser.error('choose --check or --write')
     try:
-        errors = run(check=not args.write)
+        full_data = load_json(ROOT / 'capabilities/profiles.json')
+        errors = run(check=not args.write, data=full_data)
     except (ValueError, KeyError, OSError) as exc:
         print('Capability validation failed: ' + str(exc), file=sys.stderr)
         return 1
     if errors:
         print('\n'.join(errors), file=sys.stderr)
         return 1
-    data = load_json(ROOT / 'capabilities/profiles.json')['profiles']
-    print(json_text({'status': 'PASS', 'profiles': len(data), 'by_pack': dict(Counter(r['pack'] for r in data)),
-                     'supplemental_skill_assignments': sum(len(r['skills']) for r in data),
-                     'plugin_opt_ins': sum(len(r['plugins']) for r in data),
-                     'mcp_opt_ins': sum(len(r['mcps']) for r in data)}), end='')
+    profiles = full_data['profiles']
+    print(json_text({'status': 'PASS', 'profiles': len(profiles), 'by_pack': dict(Counter(r['pack'] for r in profiles)),
+                     'supplemental_skill_assignments': sum(len(r['skills']) for r in profiles),
+                     'plugin_opt_ins': sum(len(r['plugins']) for r in profiles),
+                     'mcp_opt_ins': sum(len(r['mcps']) for r in profiles)}), end='')
     return 0
 
 

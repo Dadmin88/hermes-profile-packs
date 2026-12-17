@@ -14,7 +14,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import stat
 import sys
 import tempfile
@@ -139,14 +138,19 @@ def render(existing: bytes | None, name: str, personality: dict) -> tuple[bytes 
     if prior is not None and prior != personality:
         return None, "preserved different locally customized preset"
 
-    selected = display.get("personality")
     manual = bool(agent.get("system_prompt"))
     activate = "personality" not in display and not manual
     if prior == personality and not activate:
         return None, "already installed; existing selection preserved"
-    cfg.setdefault("agent", {}).setdefault("personalities", {})[name] = personality
+    if cfg.get("agent") is None:
+        cfg["agent"] = {}
+    if cfg["agent"].get("personalities") is None:
+        cfg["agent"]["personalities"] = {}
+    cfg["agent"]["personalities"][name] = personality
     if activate:
-        cfg.setdefault("display", {})["personality"] = name
+        if cfg.get("display") is None:
+            cfg["display"] = {}
+        cfg["display"]["personality"] = name
 
     # Keep a JSON source in JSON form; otherwise insert only missing YAML keys.
     if raw.lstrip().startswith("{"):
@@ -287,7 +291,9 @@ def main() -> int:
     op.add_argument("--rollback", type=str, metavar="BACKUP_ID")
     args = parser.parse_args()
     os.umask(0o077)
-    source, installed = args.source.resolve(), args.installed
+    source = args.source.expanduser().resolve()
+    installed = args.installed.expanduser()
+    args.backup_root = args.backup_root.expanduser()
     if installed.is_symlink() or not installed.is_dir():
         parser.error("installed profiles path is absent or unsafe")
     if args.rollback:

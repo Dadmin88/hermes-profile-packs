@@ -310,7 +310,7 @@ def pixel_art_video(
 
         gif_path = None
         if export_gif:
-            gif_path = output_path.rsplit(".", 1)[0] + ".gif"
+            gif_path = os.path.splitext(output_path)[0] + ".gif"
             subprocess.run(
                 ["ffmpeg", "-y", "-loglevel", "error",
                  "-framerate", str(fps),

@@ -30,7 +30,7 @@ PACK_HINTS = {
     "academy": {"learn","study","teach","teacher","professor","course","class","education","practice","understand","school","training","lesson"},
 }
 QUERY_EXPANSIONS = {
-    "api":{"backend","integration","web"},"web":{"frontend","backend","fullstack","full-stack"},"website":{"frontend","backend","fullstack","full-stack"},"app":{"application","frontend","backend"},"apps":{"application","frontend","backend"},"software":{"engineering","architect","developer"},"code":{"engineering","developer","programming"},"coding":{"engineering","developer","programming"},"developer":{"engineering","programming"},"security":{"cybersecurity","threat","privacy","secure"},"cyber":{"cybersecurity","security","threat"},"ai":{"mlops","machine","learning","data"},"ml":{"mlops","machine","learning","data"},"ui":{"ux","frontend","design","interface"},"ux":{"ui","design","product"},"cloud":{"systems","infrastructure","devops","reliability"},"ops":{"operations","devops","infrastructure","reliability"},"sre":{"reliability","site","infrastructure"},"game":{"godot","worldbuilder","level","game"},"games":{"godot","worldbuilder","level","game"},"money":{"finance","budget","financial"},"finances":{"finance","budget","financial"},"parent":{"parenting","family"},"kids":{"parenting","family","children"},"children":{"parenting","family"},"workout":{"fitness","movement","training"},"exercise":{"fitness","movement","training"},"food":{"nutrition","culinary","meal"},"cooking":{"culinary","food","recipe"},"stress":{"resilience","recovery","coping"},"focus":{"attention","time","planning"},"religion":{"faith","theology","religious"},"christian":{"faith","theology"},"math":{"mathematics","quantitative"},"stats":{"statistics","quantitative"},"car":{"automotive"},"cars":{"automotive"},"writing":{"writer","rhetoric","content"},"write":{"writer","rhetoric","content"},"research":{"research","evidence","methods"},"legal":{"law"},"law":{"legal"},"music":{"music"},"art":{"arts","design","creative"},
+    "api":{"backend","integration","web"},"web":{"frontend","backend","fullstack"},"website":{"frontend","backend","fullstack"},"app":{"application","frontend","backend"},"apps":{"application","frontend","backend"},"software":{"engineering","architect","developer"},"code":{"engineering","developer","programming"},"coding":{"engineering","developer","programming"},"developer":{"engineering","programming"},"security":{"cybersecurity","threat","privacy","secure"},"cyber":{"cybersecurity","security","threat"},"ai":{"mlops","machine","learning","data"},"ml":{"mlops","machine","learning","data"},"ui":{"ux","frontend","design","interface"},"ux":{"ui","design","product"},"cloud":{"systems","infrastructure","devops","reliability"},"ops":{"operations","devops","infrastructure","reliability"},"sre":{"reliability","site","infrastructure"},"game":{"godot","worldbuilder","level","game"},"games":{"godot","worldbuilder","level","game"},"money":{"finance","budget","financial"},"finances":{"finance","budget","financial"},"parent":{"parenting","family"},"kids":{"parenting","family","children"},"children":{"parenting","family"},"workout":{"fitness","movement","training"},"exercise":{"fitness","movement","training"},"food":{"nutrition","culinary","meal"},"cooking":{"culinary","food","recipe"},"stress":{"resilience","recovery","coping"},"focus":{"attention","time","planning"},"religion":{"faith","theology","religious"},"christian":{"faith","theology"},"math":{"mathematics","quantitative"},"stats":{"statistics","quantitative"},"car":{"automotive"},"cars":{"automotive"},"writing":{"writer","rhetoric","content"},"write":{"writer","rhetoric","content"},"research":{"research","evidence","methods"},"legal":{"law"},"law":{"legal"},"music":{"music"},"art":{"arts","design","creative"},
 }
 COORDINATION_TERMS = {"coordinate","coordination","orchestrate","orchestrator","steward","dean","team","overview","general","everything","whole","manage","management"}
 TOKEN_RE = re.compile(r"[a-z0-9]+")
@@ -58,6 +58,7 @@ def _yaml_scalar(path:Path,key:str)->str:
     if not path.is_file(): return ""
     prefix=f"{key}:"
     for raw in path.read_text(encoding="utf-8").splitlines():
+        if raw[:1] in {" ", "\t", "#"}: continue
         line=raw.strip()
         if line.startswith(prefix):
             value=line.split(":",1)[1].strip()
@@ -77,11 +78,13 @@ def directory_size(path:Path)->int:
 def derived_capabilities(source:Path)->tuple[str,...]:
     skills=source/"skills"
     if not skills.is_dir(): return ()
-    return tuple(sorted(
-        skill.parent.name
-        for skill in skills.glob("*/SKILL.md")
-        if skill.parent.name != "academy-continuing-education"
-    ))
+    excluded={"academy-continuing-education","profile-capabilities"}
+    found=set()
+    for pattern in ("*/SKILL.md","*/*/SKILL.md"):
+        for skill in skills.glob(pattern):
+            if skill.parent.name not in excluded:
+                found.add(skill.parent.name)
+    return tuple(sorted(found))
 
 def load_catalog(root:Path=ROOT)->tuple[dict[str,PackInfo],list[Profile]]:
     pack_file=root/"packs.json"
@@ -108,27 +111,26 @@ def expanded_query(text:str)->set[str]:
     for token in tokens: out.update(QUERY_EXPANSIONS.get(token,set()))
     return out
 
-def _profile_score(profile:Profile,query:str,query_tokens:set[str]):
+def _profile_score(profile:Profile,raw:str,raw_tokens:set[str],query_tokens:set[str]):
     name_hits=sorted(query_tokens & tokenize(profile.name.replace("-"," ")+" "+profile.display_name)); cat_hits=sorted(query_tokens & tokenize(profile.category)); job_hits=sorted(query_tokens & tokenize(" ".join(profile.jobs))); detail_hits=sorted(query_tokens & tokenize(profile.description+" "+profile.role)); score=len(name_hits)*8+len(cat_hits)*5+len(job_hits)*5+len(detail_hits)*3; reasons=[]
     if name_hits: reasons.append("profile: "+", ".join(name_hits[:3]))
     if cat_hits: reasons.append("category: "+", ".join(cat_hits[:2]))
     if job_hits: reasons.append("capability: "+", ".join(job_hits[:3]))
     if detail_hits: reasons.append("description: "+", ".join(detail_hits[:3]))
-    raw=" ".join(query.lower().split())
     if raw and len(raw)>=4 and raw in profile.searchable_text(): score+=14; reasons.insert(0,"exact phrase match")
-    pack_hits=sorted(tokenize(query)&PACK_HINTS.get(profile.pack,set()))
-    if pack_hits: score+=min(8,2*len(pack_hits)); reasons.append(f"{PACK_DISPLAY[profile.pack]} intent")
-    if profile.orchestrator: score += 9 if tokenize(query)&COORDINATION_TERMS else -4
+    pack_hits=sorted(raw_tokens&PACK_HINTS.get(profile.pack,set()))
+    if pack_hits: score+=min(8,2*len(pack_hits)); reasons.append(f"{PACK_DISPLAY.get(profile.pack, profile.pack)} intent")
+    if profile.orchestrator: score += 9 if raw_tokens&COORDINATION_TERMS else -4
     if profile.backbone and not profile.orchestrator: score+=1
     return score,reasons
 
 def recommend_profiles(profiles:Iterable[Profile],query:str,*,limit:int=6,pack_filter:set[str]|None=None):
     if not query.strip(): raise CLIError("recommendation query cannot be empty")
     if limit<1: raise CLIError("--limit must be at least 1")
-    q=expanded_query(query); ranked=[]
+    q=expanded_query(query); raw=" ".join(query.lower().split()); raw_tokens=tokenize(query); ranked=[]
     for p in profiles:
         if pack_filter and p.pack not in pack_filter: continue
-        score,reasons=_profile_score(p,query,q)
+        score,reasons=_profile_score(p,raw,raw_tokens,q)
         if score>0: ranked.append((p,score,reasons))
     ranked.sort(key=lambda i:(-i[1],i[0].orchestrator,i[0].pack,i[0].category,i[0].name)); return ranked[:limit]
 
@@ -354,21 +356,14 @@ def _recipe_summary(ranked,confident):
         r,score,reasons=confident; match={"recipe":r.id,"display_name":r.display_name,"pack":r.pack,"score":score,"reasons":reasons,"default_tier":recipe_catalog.DEFAULT_TIER,"profiles":list(r.tiers[recipe_catalog.DEFAULT_TIER])}
     return match,[{"recipe":r.id,"display_name":r.display_name,"pack":r.pack,"score":score,"reasons":reasons,"recommended_profiles":list(r.tiers[recipe_catalog.DEFAULT_TIER])} for r,score,reasons in ranked]
 def main(argv=None):
-    argv=list(sys.argv[1:] if argv is None else argv); legacy=legacy_delegate(argv)
-    if legacy is not None: return legacy
-    args=build_parser().parse_args(argv)
+    argv=list(sys.argv[1:] if argv is None else argv)
     try:
-        packs,profiles=load_catalog(); recipes=load_recipe_catalog(); pf=filter_packs(args.pack)
-        if not argv: return run_wizard(packs,profiles,recipes,force=False)
-        if args.wizard:
-            if args.json: raise CLIError("--wizard cannot be combined with --json")
-            return run_wizard(packs,profiles,recipes,force=args.force)
-        read_modes=sum(bool(v) for v in [args.list_packs,args.catalog,args.list_recipes,args.recommend,args.agent_help])
+        legacy=legacy_delegate(argv)
+        if legacy is not None: return legacy
+        args=build_parser().parse_args(argv)
+        read_modes=sum([bool(args.list_packs),bool(args.catalog),bool(args.list_recipes),args.recommend is not None,bool(args.agent_help)])
         if read_modes>1: raise CLIError("choose only one of --list-packs, --catalog, --list-recipes, --recommend, or --agent-help")
         if read_modes and (args.recipe or args.profiles or args.category or args.all or args.dry_run or args.yes): raise CLIError("read-only discovery modes cannot be combined with install-selection flags")
-        if args.recipe and (args.profiles or args.category or args.all): raise CLIError("--recipe cannot be combined with --profiles, --category, or --all")
-        if args.tier and not args.recipe: raise CLIError("--tier requires --recipe")
-        fprofiles=[p for p in profiles if not pf or p.pack in pf]; frecipes=[r for r in recipes.values() if not pf or r.pack in pf]
         if args.agent_help:
             payload=agent_help_payload()
             if args.json: emit_json(payload)
@@ -380,6 +375,14 @@ def main(argv=None):
                         for rule in v: print(f"  - {rule}")
                     else: print(f"  {k:<18} {v}")
             return 0
+        packs,profiles=load_catalog(); recipes=load_recipe_catalog(); pf=filter_packs(args.pack)
+        if not argv: return run_wizard(packs,profiles,recipes,force=False)
+        if args.wizard:
+            if args.json: raise CLIError("--wizard cannot be combined with --json")
+            return run_wizard(packs,profiles,recipes,force=args.force)
+        if args.recipe and (args.profiles or args.category or args.all): raise CLIError("--recipe cannot be combined with --profiles, --category, or --all")
+        if args.tier and not args.recipe: raise CLIError("--tier requires --recipe")
+        fprofiles=[p for p in profiles if not pf or p.pack in pf]; frecipes=[r for r in recipes.values() if not pf or r.pack in pf]
         if args.list_packs:
             if args.json: emit_json({"packs":[{"key":k,"name":packs[k].name,"namespace":packs[k].namespace,"purpose":packs[k].purpose,"profile_count":sum(1 for p in profiles if p.pack==k),"version":packs[k].version} for k in ("agency","council","academy") if k in packs and (not pf or k in pf)]})
             else: print_pack_list({k:v for k,v in packs.items() if not pf or k in pf},fprofiles)

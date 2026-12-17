@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shlex
 import shutil
 import subprocess
 import sys
@@ -15,7 +16,7 @@ AGENCY_MANIFEST = REPO_ROOT / "hermes-agency" / "agency.json"
 
 
 def run(command: list[str]) -> None:
-    print("+", " ".join(command))
+    print("+", shlex.join(command))
     subprocess.run(command, check=True)
 
 
@@ -25,9 +26,13 @@ def load_manifest() -> dict:
 
 def description(source: Path) -> str:
     for raw in (source / "distribution.yaml").read_text(encoding="utf-8").splitlines():
-        if raw.strip().startswith("description:"):
-            value = raw.split(":", 1)[1].strip().strip('"').strip("'")
-            return value
+        if raw[:1] in {" ", "\t", "#"}:
+            continue
+        if raw.startswith("description:"):
+            value = raw.split(":", 1)[1].strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+                value = value[1:-1]
+            return value.replace(r'\"', '"')
     raise ValueError(f"missing distribution description: {source}")
 
 
@@ -153,12 +158,13 @@ def main() -> int:
     if args.category:
         selected = [p for p in profiles if p['category'] == args.category]
         if not selected:
-            parser.error(f"unknown category: {args.category}")
+            available = ", ".join(sorted({p['category'] for p in profiles}))
+            parser.error(f"unknown category: {args.category}. Available: {available}")
     elif args.profiles:
         unknown = sorted(set(args.profiles) - set(catalog))
         if unknown:
             parser.error("unknown profile(s): " + ", ".join(unknown))
-        selected = [catalog[name] for name in args.profiles]
+        selected = [catalog[name] for name in dict.fromkeys(args.profiles)]
     else:
         selected = profiles
 
@@ -167,23 +173,33 @@ def main() -> int:
         print("error: 'hermes' was not found on PATH", file=sys.stderr)
         return 2
 
-    for item in selected:
-        name = item['name']
-        source = ROOT / "profiles" / name
-        command = [hermes, "profile", "install", str(source), "--alias", "--yes"]
-        if args.force:
-            command.append("--force")
-        print(f"\n==> Installing {name}")
-        run(command)
-        run([hermes, "profile", "describe", name, "--text", description(source)])
-
-    # Materialize shared skills unless skipped
+    # Materialize shared skills BEFORE installing profiles so fresh copies are installed
     if not args.skip_shared_skills:
-        shared_count = materialize_shared_skills(manifest)
+        try:
+            shared_count = materialize_shared_skills(manifest)
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            print(f"error: failed to materialize shared skills: {exc}", file=sys.stderr)
+            return 2
         if shared_count < 0:
             return 2
         if shared_count > 0:
             print(f"\nMaterialized {shared_count} shared-skill cop(ies).")
+
+    for item in selected:
+        name = item['name']
+        source = ROOT / "profiles" / name
+        if not (source / "distribution.yaml").is_file():
+            print(f"error: missing distribution.yaml for {name}", file=sys.stderr)
+            return 2
+        command = [hermes, "profile", "install", str(source), "--alias", "--yes"]
+        if args.force:
+            command.append("--force")
+        print(f"\n==> Installing {name}")
+        try:
+            run(command)
+            run([hermes, "profile", "describe", name, "--text", description(source)])
+        except subprocess.CalledProcessError as exc:
+            return exc.returncode
 
     print(f"\nInstalled {len(selected)} Hermes Academy profile(s).")
     print(f"Dean: {manifest['orchestrator']}")

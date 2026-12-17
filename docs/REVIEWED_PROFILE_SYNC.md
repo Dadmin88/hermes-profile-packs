@@ -99,7 +99,7 @@ private. Never commit them to the public Profile Packs repository.
   can still change an agent's future behavior; review it before applying.
 - If a source cannot be matched, repair its recorded distribution source first
   using a separately reviewed, backup-backed process. Do not force an install.
-- A 24-profile group on the historical Psalmbox deployment lacks native
+- A 24-profile group on a historical deployment lacks native
   distribution manifests; that is a different provenance/adoption problem, not
   something this script should silently repair.
 - New Hermes sessions may see approved SOUL or skill changes after syncing.

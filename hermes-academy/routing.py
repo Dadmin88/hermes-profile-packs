@@ -146,9 +146,28 @@ STOP_WORDS = {
 }
 
 
+_MANIFEST_CACHE: dict[tuple[Path, int, int], dict] = {}
+_KEYWORD_PATTERN_CACHE: dict[str, re.Pattern[str]] = {}
+
+
 def _load_manifest(path: Optional[Path] = None) -> dict:
-    target = path or MANIFEST
-    return json.loads(target.read_text(encoding="utf-8"))
+    target = (path or MANIFEST).resolve()
+    st = target.stat()
+    key = (target, st.st_mtime_ns, st.st_size)
+    cached = _MANIFEST_CACHE.get(key)
+    if cached is None:
+        cached = json.loads(target.read_text(encoding="utf-8"))
+        _MANIFEST_CACHE.clear()
+        _MANIFEST_CACHE[key] = cached
+    return cached
+
+
+def _keyword_pattern(keyword: str) -> re.Pattern[str]:
+    pat = _KEYWORD_PATTERN_CACHE.get(keyword)
+    if pat is None:
+        pat = re.compile(r"\b" + re.escape(keyword) + r"\b")
+        _KEYWORD_PATTERN_CACHE[keyword] = pat
+    return pat
 
 
 def _profile_names(manifest: dict) -> set[str]:
@@ -169,8 +188,7 @@ def _topic_scores(objective: str, manifest: dict) -> dict[str, int]:
         keywords = TOPIC_KEYWORDS.get(topic_key, [topic_key.replace("-", " ")])
         score = 0
         for keyword in keywords:
-            pattern = r"\b" + re.escape(keyword) + r"\b"
-            if not re.search(pattern, objective_lower):
+            if not _keyword_pattern(keyword).search(objective_lower):
                 continue
             word_count = len(keyword.split())
             if word_count > 1:
@@ -187,7 +205,7 @@ def _topic_scores(objective: str, manifest: dict) -> dict[str, int]:
 
 def _word_tokens(text: str) -> set[str]:
     """Return normalized word tokens for safe role-description matching."""
-    return set(re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)?", text.lower()))
+    return set(re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", text.lower()))
 
 
 def route_learner(
@@ -277,14 +295,24 @@ def route_learner(
                     ),
                 )
 
+        return RoutingResult(
+            faculty=None,
+            approximate=False,
+            reason=(
+                f"Specialist '{specialist}' and its category fallback are not "
+                f"installed."
+            ),
+        )
+
     # 3. Role-description scan for objectives without a clear specialist match.
     # Only installed profiles participate, and exact normalized word overlap is
     # used instead of substring matching.
     objective_words = _word_tokens(objective) - STOP_WORDS
+    orchestrator = manifest.get("orchestrator")
     best_score = 0
     best_profiles: list[str] = []
     for profile in manifest["profiles"]:
-        if profile["name"] not in installed:
+        if profile["name"] not in installed or profile["name"] == orchestrator:
             continue
         role_words = _word_tokens(profile.get("role", ""))
         score = len(objective_words & role_words)

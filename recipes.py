@@ -19,7 +19,6 @@ import recipe_catalog
 from recipe_catalog import Recipe, RecipeError, TIER_ORDER
 
 ROOT = Path(__file__).resolve().parent
-RECIPE_FILE = ROOT / "recipes.json"
 
 
 def load_recipes(root: Path = ROOT) -> dict[str, Recipe]:
@@ -98,7 +97,6 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         recipes = load_recipes()
-        packs, profiles = profile_installer.load_catalog()
         pack_filter = profile_installer.filter_packs(args.pack)
 
         read_modes = int(args.list) + int(args.recommend is not None)
@@ -120,17 +118,18 @@ def main(argv: list[str] | None = None) -> int:
                 current = None
                 for recipe in ordered:
                     if recipe.pack != current:
-                        print(f"\n{profile_installer.PACK_DISPLAY[recipe.pack]}")
+                        print(f"\n{profile_installer.PACK_DISPLAY.get(recipe.pack, recipe.pack)}")
                         current = recipe.pack
                     print(f"  {recipe.id:<28} {recipe.display_name}")
                     print(f"    {recipe.description}")
             return 0
 
         if args.recommend is not None:
-            ranked = recommend_recipes(
-                recipes.values(), args.recommend, limit=args.limit, pack_filter=pack_filter
+            ranked_for_confidence = recommend_recipes(
+                recipes.values(), args.recommend, limit=max(2, args.limit), pack_filter=pack_filter
             )
-            confident = recipe_catalog.confident_recipe_match(ranked)
+            confident = recipe_catalog.confident_recipe_match(ranked_for_confidence)
+            ranked = ranked_for_confidence[:args.limit]
             if args.json:
                 _emit(
                     {
@@ -154,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
                                 "pack": recipe.pack,
                                 "score": score,
                                 "reasons": reasons,
-                                "recommended_profiles": list(recipe.tiers["recommended"]),
+                                "recommended_profiles": list(recipe.tiers[recipe_catalog.DEFAULT_TIER]),
                             }
                             for recipe, score, reasons in ranked
                         ],
@@ -180,6 +179,7 @@ def main(argv: list[str] | None = None) -> int:
             raise RecipeError(f"unknown recipe: {args.recipe}")
         if pack_filter and recipe.pack not in pack_filter:
             raise RecipeError(f"recipe {recipe.id} is outside the requested --pack filter")
+        packs, profiles = profile_installer.load_catalog()
         selected = resolve_recipe_profiles(recipe, args.tier, profiles)
         plan = _recipe_plan(recipe, args.tier, selected, profiles)
 

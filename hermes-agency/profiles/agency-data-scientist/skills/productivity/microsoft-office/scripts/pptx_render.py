@@ -64,7 +64,11 @@ def render(pptx_path, out_dir, prefix, dpi):
             raise SystemExit(f"{os.path.basename(splitter)} failed: "
                              f"{proc.stderr}")
 
-    files = sorted(glob.glob(out_prefix + "*.png"))
+    import re as _re
+    def _slide_key(path_str: str) -> tuple[int, str]:
+        m = _re.search(r"(\d+)\.png$", path_str)
+        return (int(m.group(1)) if m else 0, path_str)
+    files = sorted(glob.glob(glob.escape(out_prefix) + "*.png"), key=_slide_key)
     return {"rendered": True, "files": files}
 
 

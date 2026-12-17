@@ -326,7 +326,10 @@ def rollback(installed: Path, backups: Path, id: str):
     folder = backups / id
     if folder.is_symlink() or not folder.is_dir():
         raise ValueError("backup not found")
-    record = json.loads((folder / "manifest.json").read_text())
+    manifest_raw = read_optional_file(folder / "manifest.json")
+    if manifest_raw is None:
+        raise ValueError("backup manifest missing or unsafe")
+    record = json.loads(manifest_raw.decode("utf-8"))
     if record.get("version") != 1 or not isinstance(record.get("files"), list):
         raise ValueError("unsupported backup manifest")
     if len(record["files"]) > 500:
@@ -351,7 +354,10 @@ def rollback(installed: Path, backups: Path, id: str):
             original = read_optional_file(saved)
             if original is None or sha(original) != file["before"]:
                 raise ValueError("rollback blocked: backup mismatch")
-        changes.append((target, original, file["mode"]))
+        mode = file.get("mode")
+        if mode is not None and (not isinstance(mode, int) or not (0 <= mode <= 0o777)):
+            raise ValueError("invalid backup file mode")
+        changes.append((target, original, mode))
     for target, original, mode in changes:
         if original is None:
             target.unlink()
