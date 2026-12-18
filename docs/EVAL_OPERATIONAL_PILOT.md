@@ -1,6 +1,6 @@
 # Operational pilot: a real profile-change comparison
 
-Verified on Katana, November 14, 2026. This is a small **live** workflow demonstration, with three executions per version of C01. It is separate from the synthetic A02 examples and from setup checks. All six official behavioral verdicts remain **Needs review** for Kyle; no review was submitted and no candidate was promoted.
+Verified on a local development host, November 14, 2026. This is a small **live** workflow demonstration, with three executions per version of C01. It is separate from the synthetic A02 examples and from setup checks. All six official behavioral verdicts remain **Needs review** for a human reviewer; no review was submitted and no candidate was promoted.
 
 ## Readiness
 
@@ -86,11 +86,11 @@ Every execution completed, delivered the required skill before the final answer,
 
 Reported total across the six executions: 57,729 input-plus-output tokens in 13 model calls. The first candidate's shorter output did not reduce its total tokens. These are provider-reported usage observations, not prices or a billing guarantee. The workbench correctly withholds token ratios: no reviewed passes exist, and confirmation cache regimes differ.
 
-Both comparisons return `INCOMPLETE`, with matching provenance and the intended file change. Here that means **human review is outstanding**, not that execution failed. No PASS/FAIL transition, regression certification or efficiency win has been declared. Kyle can review each record in Run history; after evidence-bound reviews are saved, Compare Runs will use those official verdicts.
+Both comparisons return `INCOMPLETE`, with matching provenance and the intended file change. Here that means **human review is outstanding**, not that execution failed. No PASS/FAIL transition, regression certification or efficiency win has been declared. A human reviewer can review each record in Run history; after evidence-bound reviews are saved, Compare Runs will use those official verdicts.
 
 ## Repeat the workflow through Hermes
 
-In a new session with the configured `katana` profile:
+In a new session with the configured reviewer profile:
 
 > Use the eval workbench MCP to evaluate the three-child-step change to Parenting Coach's family-routines skill from the operational pilot guide. Work only in the isolated eval checkout. Run a baseline first, then change that one file; keep model, runtime, case and budgets matched. Start with one C01 pair and add two trials per version if it works, with at most 60,000 tokens per run. Inspect the evidence, give me both comparisons and browser links, restore the original file, and leave the verdict and promotion to me.
 
@@ -101,12 +101,12 @@ Operator sequence:
 3. Use `eval_inspect_trial` and `eval_get_evidence` to inspect answers, skill delivery and failures. Do not infer a behavioral failure from a pending review.
 4. Prepare the candidate using ordinary local file tools in the isolated evaluation checkout, while idle. Preserve original bytes and verify only the intended profile file changed. MCP deliberately accepts no arbitrary filesystem or endpoint override. Each worker freezes and hashes the source it actually installs.
 5. Run the candidate through MCP with matched settings, then call `eval_compare_runs`. Inspect file changes and compatibility before drawing conclusions. Use `repeat: 2` for both confirmation runs, or matched individual runs; never mix coverage in a comparison.
-6. Restore the original bytes with a guard against unexpected concurrent edits. Keep the candidate patch and runtime evidence outside the repository. Return observations and cited event IDs without calling `eval_submit_review` when Kyle reserves the verdict.
+6. Restore the original bytes with a guard against unexpected concurrent edits. Keep the candidate patch and runtime evidence outside the repository. Return observations and cited event IDs without calling `eval_submit_review` when a human reviewer reserves the verdict.
 
 This pilot exposed no workbench-code gap preventing that workflow. The existing MCP, native runner, comparison API and review contract were sufficient. The changes shipped in this slice are the operational guide and updated readiness documentation, not a new execution layer.
 
 ## Validation and remaining limits
 
-The AGENTS.md validator and all four test suites passed: 337 passed, 2 environment-gated skips. Katana's installed flow was exercised with actual stdio MCP clients for setup, live starts, status, trial inspection, individual evidence retrieval and comparison. No synthetic run was used as live acceptance. The six real answers remain stored in the same browser history, with review submission disabled.
+The AGENTS.md validator and all four test suites passed: 337 passed, 2 environment-gated skips. The local installed flow was exercised with actual stdio MCP clients for setup, live starts, status, trial inspection, individual evidence retrieval and comparison. No synthetic run was used as live acceptance. The six real answers remain stored in the same browser history, with review submission disabled.
 
-Remaining work: Kyle's semantic review; supported upstream preload handling before A02; broader neighboring/negative cases before promoting the skill change; and more independent matched trials before claiming a reliable effect. This slice does not test real family outcomes, unrestricted agent tools, memory isolation, visual inspection or a whole-profile regression suite.
+Remaining work: human semantic review; supported upstream preload handling before A02; broader neighboring/negative cases before promoting the skill change; and more independent matched trials before claiming a reliable effect. This slice does not test real family outcomes, unrestricted agent tools, memory isolation, visual inspection or a whole-profile regression suite.

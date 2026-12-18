@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import re
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
@@ -65,25 +66,41 @@ def load_recipes(root: Path) -> dict[str, Recipe]:
     if not path.is_file():
         raise RecipeError(f"missing recipe registry: {path}")
     payload = json.loads(path.read_text(encoding="utf-8"))
-    if payload.get("schema_version") != 1:
+    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
         raise RecipeError("unsupported recipes.json schema_version")
+    raw_recipes = payload.get("recipes")
+    if not isinstance(raw_recipes, list):
+        raise RecipeError("recipes.json 'recipes' must be a list")
 
     recipes: dict[str, Recipe] = {}
-    for item in payload.get("recipes", []):
+    for item in raw_recipes:
+        if not isinstance(item, dict):
+            raise RecipeError("recipe entry must be an object")
         recipe_id = str(item.get("id", ""))
         if not recipe_id:
             raise RecipeError("recipe is missing id")
         if recipe_id in recipes:
             raise RecipeError(f"duplicate recipe id: {recipe_id}")
-        raw_tiers = item.get("tiers", {})
-        tiers = {
-            tier: tuple(str(name) for name in raw_tiers.get(tier, []))
-            for tier in TIER_ORDER
-        }
+        pack = str(item.get("pack") or "")
+        if not pack:
+            raise RecipeError(f"recipe {recipe_id} is missing pack")
+        raw_tiers = item.get("tiers")
+        if not isinstance(raw_tiers, dict) or set(raw_tiers) != set(TIER_ORDER):
+            raise RecipeError(f"recipe {recipe_id} must define exact tiers {TIER_ORDER}")
+        tiers: dict[str, tuple[str, ...]] = {}
+        for tier in TIER_ORDER:
+            entries = raw_tiers[tier]
+            if not isinstance(entries, list) or not entries or not all(isinstance(n, str) and n for n in entries):
+                raise RecipeError(f"recipe {recipe_id} tier '{tier}' must be a non-empty list of profile names")
+            if len(entries) != len(set(entries)):
+                raise RecipeError(f"recipe {recipe_id} tier '{tier}' contains duplicate profiles")
+            tiers[tier] = tuple(entries)
+        if not (set(tiers["minimal"]) <= set(tiers["recommended"]) <= set(tiers["expanded"])):
+            raise RecipeError(f"recipe {recipe_id} tiers must satisfy minimal <= recommended <= expanded")
         recipes[recipe_id] = Recipe(
             id=recipe_id,
             display_name=str(item.get("display_name") or recipe_id),
-            pack=str(item.get("pack") or ""),
+            pack=pack,
             description=str(item.get("description") or ""),
             when_to_use=str(item.get("when_to_use") or ""),
             keywords=tuple(str(value) for value in item.get("keywords", [])),
@@ -118,14 +135,14 @@ def resolve_recipe_profiles(
 
 def _score(
     recipe: Recipe,
-    query: str,
+    query_tokens: set[str],
+    raw_tokens: set[str],
+    phrase_pattern: re.Pattern[str] | None,
     *,
-    expanded_query: Callable[[str], set[str]],
     tokenize: Callable[[str], set[str]],
     pack_hints: Mapping[str, set[str]],
     pack_display: Mapping[str, str],
 ) -> tuple[int, list[str]]:
-    query_tokens = expanded_query(query)
     keyword_tokens = tokenize(" ".join(recipe.keywords))
     name_tokens = tokenize(recipe.id.replace("-", " ") + " " + recipe.display_name)
     detail_tokens = tokenize(recipe.description + " " + recipe.when_to_use)
@@ -143,16 +160,22 @@ def _score(
     if detail_hits:
         reasons.append("description: " + ", ".join(detail_hits[:3]))
 
-    raw_query = " ".join(query.lower().split())
-    if raw_query and len(raw_query) >= 4 and raw_query in recipe.searchable_text():
-        score += 15
-        reasons.insert(0, "exact phrase match")
+    if phrase_pattern is not None:
+        fields = (
+            recipe.id.replace("-", " "),
+            recipe.display_name,
+            recipe.description,
+            recipe.when_to_use,
+            *recipe.keywords,
+        )
+        if any(phrase_pattern.search(f.lower()) for f in fields):
+            score += 15
+            reasons.insert(0, "exact phrase match")
 
-    raw_tokens = tokenize(query)
     pack_hits = sorted(raw_tokens & pack_hints.get(recipe.pack, set()))
     if pack_hits:
         score += min(8, 2 * len(pack_hits))
-        reasons.append(f"{pack_display[recipe.pack]} intent")
+        reasons.append(f"{pack_display.get(recipe.pack, recipe.pack)} intent")
     return score, reasons
 
 
@@ -171,14 +194,23 @@ def recommend_recipes(
         raise RecipeError("recommendation query cannot be empty")
     if limit < 1:
         raise RecipeError("--limit must be at least 1")
+    query_tokens = expanded_query(query)
+    raw_tokens = tokenize(query)
+    raw_query = " ".join(query.lower().split())
+    phrase_pattern = (
+        re.compile(r"\b" + re.escape(raw_query) + r"\b")
+        if raw_query and len(raw_query) >= 4
+        else None
+    )
     ranked: list[tuple[Recipe, int, list[str]]] = []
     for recipe in recipes:
         if pack_filter and recipe.pack not in pack_filter:
             continue
         score, reasons = _score(
             recipe,
-            query,
-            expanded_query=expanded_query,
+            query_tokens,
+            raw_tokens,
+            phrase_pattern,
             tokenize=tokenize,
             pack_hints=pack_hints,
             pack_display=pack_display,

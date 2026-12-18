@@ -1,6 +1,6 @@
 # Role-specific capabilities
 
-This release covers all **167 public distributions**: 114 Agency, 30 Academy, 22 Council, and standalone Wear. It adds 25 reviewed skill trees across 243 role-specific assignments, plus an on-demand capability guide in every distribution. The complete [matrix](CAPABILITY_MATRIX.md) records every profile, including deliberate retain-only decisions.
+This release covers all **168 public distributions**: 114 Agency, 31 Academy, 22 Council, and standalone Wear. It adds 26 reviewed skill trees across 249 role-specific assignments, plus an on-demand capability guide in every distribution. The complete [matrix](CAPABILITY_MATRIX.md) records every profile, including deliberate retain-only decisions.
 
 ## What installs by default
 

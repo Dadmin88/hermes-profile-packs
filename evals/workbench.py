@@ -74,11 +74,9 @@ class Workbench:
         jobs = []
         for path in self.output.glob("*/job.json"):
             job = json.loads(path.read_text())
-            result = path.parent / "results.json"
-            records = json.loads(result.read_text())["results"] if result.exists() else []
             reviewed = path.parent / "reviewed" / "results.json"
-            if reviewed.exists():
-                records = json.loads(reviewed.read_text())["results"]
+            result = reviewed if reviewed.exists() else (path.parent / "results.json")
+            records = json.loads(result.read_text())["results"] if result.exists() else []
             job["completed"] = len(records)
             job["counts"] = {s: sum(r["grade"]["status"] == s for r in records) for s in ("PASS", "FAIL", "BLOCKED", "NOT RUN")}
             jobs.append(job)
@@ -181,19 +179,27 @@ class Workbench:
             return job
 
     def close(self):
+        proc = None
         with self.lock:
             if self.active:
                 self.cancel(self.active)
+                proc = self.process
+        if proc is not None and proc.poll() is None:
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
 
     def run_data(self, run_id):
         directory = self.directory(run_id)
-        result = directory / "results.json"
+        reviewed = directory / "reviewed" / "results.json"
+        result = reviewed if reviewed.exists() else (directory / "results.json")
         run = json.loads(result.read_text()) if result.exists() else {"manifest": {}, "results": []}
         review_path = directory / "reviews.json"
         reviews = json.loads(review_path.read_text()) if review_path.exists() else {}
-        reviewed = directory / "reviewed" / "results.json"
-        if reviewed.exists():
-            run = json.loads(reviewed.read_text())
         templates = []
         for i, record in enumerate(run["results"]):
             case = self.cases.get(record["case_id"])
@@ -280,7 +286,7 @@ def handler_for(app):
             origin = self.headers.get("Origin")
             if origin and origin != "http://" + host:
                 return False
-            return not mutation or (self.headers.get("Content-Type", "").split(";")[0] == "application/json"
+            return not mutation or (self.headers.get("Content-Type", "").split(";")[0].strip().lower() == "application/json"
                                     and secrets.compare_digest(self.headers.get("X-Workbench-Token", ""), app.token))
 
         def do_GET(self):
@@ -315,11 +321,12 @@ def handler_for(app):
                 data = json.loads(self.rfile.read(length))
                 if not isinstance(data, dict):
                     raise ValueError("Expected a JSON object")
-                if self.path == "/api/runs":
+                req_path = urlsplit(self.path).path
+                if req_path == "/api/runs":
                     return self.send(201, app.start(data))
-                if self.path == "/api/compare":
+                if req_path == "/api/compare":
                     return self.send(200, app.compare(data["baseline"], data["candidate"]))
-                match = re.fullmatch(r"/api/runs/([0-9a-f]{32})/(cancel|review)", self.path)
+                match = re.fullmatch(r"/api/runs/([0-9a-f]{32})/(cancel|review)", req_path)
                 if match:
                     value = app.cancel(match[1]) if match[2] == "cancel" else app.review(match[1], data["index"], data["review"])
                     return self.send(200, value)
@@ -362,6 +369,7 @@ def main():
     finally:
         app.close()
         server.server_close()
+        lock.close()
 
 
 if __name__ == "__main__":

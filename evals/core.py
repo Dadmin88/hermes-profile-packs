@@ -46,7 +46,9 @@ def tree_hashes(root):
 
 
 def load_cases(root=ROOT, suite="pilot"):
-    pilot = json.loads((root / "evals/cases/pilot.json").read_text())
+    if suite not in {"pilot", "existing", "all", "personality"}:
+        raise ValueError("Unknown suite")
+    pilot = json.loads((root / "evals/cases/pilot.json").read_text()) if suite in {"pilot", "all"} else None
     cases = []
     if suite in {"existing", "all"}:
         for path in sorted((root / "docs/quality").glob("*cases.json")):
@@ -80,10 +82,9 @@ def load_cases(root=ROOT, suite="pilot"):
             c["fixture_data"] = personalities.get("fixtures", {}).get(c.get("fixture"), {})
             c["source_file"] = "evals/cases/personality.json"
             cases.append(c)
-    if suite not in {"pilot", "existing", "all", "personality"}:
-        raise ValueError("Unknown suite")
     if len({c["id"] for c in cases}) != len(cases):
         raise ValueError("Duplicate case IDs")
+    source_case_cache = {}
     for c in cases:
         profile_path(root, c["profile"])
         if not c["messages"] or any(m["role"] != "user" or not m["content"].strip() for m in c["messages"]):
@@ -95,8 +96,14 @@ def load_cases(root=ROOT, suite="pilot"):
                 raise ValueError(f"Missing skill: {name}")
         if "source_case" in c:
             src = c["source_case"]
-            originals = json.loads(within(root, src["path"]).read_text())["cases"]
-            old = next(x for x in originals if x["id"] == src["id"])
+            src_key = src["path"]
+            if src_key not in source_case_cache:
+                source_case_cache[src_key] = {
+                    x["id"]: x for x in json.loads(within(root, src_key).read_text())["cases"]
+                }
+            old = source_case_cache[src_key].get(src["id"])
+            if old is None:
+                raise ValueError(f"Missing source_case {src['id']} in {src_key}")
             if old["messages"] != c["messages"]:
                 raise ValueError(f"Canonical prompt drift: {c['id']}")
         c["case_hash"] = digest(c)

@@ -148,7 +148,7 @@ def try_wayback(url: str, timeout: int) -> dict | None:
 def try_archive_today(url: str, timeout: int) -> dict | None:
     for host in ARCHIVE_TODAY_HOSTS:
         fetch_url = f"https://{host}/newest/{url}"
-        status, body = _fetch(fetch_url, timeout)
+        status, body, final_url = _fetch_follow(fetch_url, timeout)
         if status != 200:
             continue
         if validate(body, "archive_today", url):
@@ -157,7 +157,7 @@ def try_archive_today(url: str, timeout: int) -> dict | None:
             "route": f"archive_today:{host}",
             "provenance": "snapshot",
             "snapshot_timestamp": None,  # archive.today embeds the date in-page
-            "source_url": fetch_url,
+            "source_url": final_url or fetch_url,
             "body": body,
         }
     return None

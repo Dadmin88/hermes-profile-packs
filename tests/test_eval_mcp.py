@@ -4,7 +4,6 @@ import base64
 from contextlib import asynccontextmanager
 from io import BytesIO
 import json
-import os
 from pathlib import Path
 import sys
 import tempfile

@@ -9,7 +9,7 @@ import signal
 import subprocess
 import sys
 import tempfile
-import time
+import tempfile
 
 from evals.core import (ROOT, GRADER_VERSION, compare_runs, digest, git_revision, grade,
                         load_cases, profile_path, public_request, review_template, tree_hashes, usage_total)
@@ -71,15 +71,25 @@ def execute(request, python, root, timeout):
                 out, err = process.communicate(json.dumps(request), timeout=timeout)
             except subprocess.TimeoutExpired:
                 timed_out = True
-                os.killpg(process.pid, signal.SIGKILL)
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
                 out, err = process.communicate()
             except BaseException:
                 if process.poll() is None:
-                    os.killpg(process.pid, signal.SIGKILL)
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
                 process.communicate()
                 raise
         finally:
             signal.signal(signal.SIGTERM, previous)
+    secret = os.environ.get("HERMES_EVAL_API_KEY")
+    if secret:
+        out = out.replace(secret, "[redacted]")
+        err = err.replace(secret, "[redacted]")
     events, result = [], None
     for line in out.splitlines():
         try:
@@ -101,9 +111,21 @@ def execute(request, python, root, timeout):
 
 def atomic_json(path, value):
     # Readers always see a complete snapshot, including while the workbench polls.
-    temp = path.with_suffix(path.suffix + ".tmp")
-    temp.write_text(json.dumps(value, indent=2) + "\n")
-    temp.replace(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
+    temp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(value, indent=2) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        temp.replace(path)
+    finally:
+        if temp.exists():
+            try:
+                temp.unlink()
+            except OSError:
+                pass
 
 
 def write_report(run, output):
@@ -141,7 +163,7 @@ def run_command(args):
         for repeat in range(args.repeat):
             if c.get("unsupported_reason"):
                 evidence = {"mode": "native", "execution_status": "BLOCKED", "reason": c["unsupported_reason"], "events": [], "finals": []}
-            elif not args.preflight and (spent >= args.max_total_tokens or attempts >= args.limit):
+            elif attempts >= args.limit or (not args.preflight and spent >= args.max_total_tokens):
                 evidence = {"mode": "native", "execution_status": "NOT RUN", "reason": "Run token/case budget exhausted", "events": [], "finals": []}
             else:
                 request = public_request(c, profile_path(root, c["profile"]), settings)

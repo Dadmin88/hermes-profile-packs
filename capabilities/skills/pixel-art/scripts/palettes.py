@@ -160,8 +160,10 @@ def build_palette_image(palette_name):
     for (r, g, b) in PALETTES[palette_name]:
         flat.extend([r, g, b])
     # Pad to 768 bytes (256 colors) as PIL requires
-    while len(flat) < 768:
-        flat.append(0)
+    pad_r, pad_g, pad_b = colors[-1]
+    remaining = 256 - len(colors)
+    if remaining > 0:
+        flat.extend([pad_r, pad_g, pad_b] * remaining)
     pal_img = Image.new("P", (1, 1))
     pal_img.putpalette(flat)
     return pal_img

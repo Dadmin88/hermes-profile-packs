@@ -79,7 +79,7 @@ def init_case(out, inputs=(), brief='', title=None, engine='threejs'):
     refs=sources(inputs)
     if not refs and not brief.strip():raise ValueError('Supply an input reference or a written brief')
     for t,p in refs:
-        if t=='file' and out.is_relative_to(p.parent) and Path(p).is_relative_to(out):
+        if t=='file' and Path(p).is_relative_to(out):
             raise ValueError('Output must not contain its own inputs')
     out.parent.mkdir(parents=True,exist_ok=True)
     temp=Path(tempfile.mkdtemp(prefix='.r2g-',dir=out.parent))

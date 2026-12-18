@@ -7,6 +7,7 @@ providers, production profiles, aliases, gateways or external services.
 from pathlib import Path
 import argparse
 import json
+import yaml
 import os
 import socket
 import sys
@@ -64,11 +65,11 @@ def main():
                 assert len(names)==len(value.get('skills',[])),row['profile']
                 cfg=target/'config.yaml'
                 if row.get('config_seed'):
-                    settings=json.loads(cfg.read_text());assert all(s['enabled'] is False for s in settings['mcp_servers'].values())
+                    settings=yaml.safe_load(cfg.read_text());assert all(s['enabled'] is False for s in settings['mcp_servers'].values())
                 personality_source=root/'personalities'/(row['profile']+'.json')
                 if personality_source.exists():
                     assert cfg.is_file(),row['profile']
-                    settings=json.loads(cfg.read_text())
+                    settings=yaml.safe_load(cfg.read_text())
                     assert active_personality_name(settings)==row['profile'],row['profile']
                     prompt=resolve_ephemeral_system_prompt(settings)
                     expected=json.loads(personality_source.read_text())['system_prompt']

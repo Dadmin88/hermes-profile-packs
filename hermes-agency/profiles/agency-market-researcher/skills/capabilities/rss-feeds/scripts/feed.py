@@ -20,7 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone, UTC
+from datetime import datetime, UTC
 from email.utils import parsedate_to_datetime
 
 USER_AGENT = "hermes-agent/1.0 (rss-feeds skill; +https://github.com/NousResearch/hermes-agent)"
@@ -37,7 +37,15 @@ _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
 
 
+def _validate_http_url(url: str) -> str:
+    scheme = urllib.parse.urlsplit(url).scheme.lower()
+    if scheme not in ("http", "https"):
+        raise ValueError(f"Unsupported URL scheme {scheme!r}; only http and https are allowed")
+    return url
+
+
 def fetch(url: str) -> tuple[bytes, str]:
+    _validate_http_url(url)
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
         return resp.read(), resp.headers.get("Content-Type", "")
@@ -180,14 +188,14 @@ def read(url: str) -> dict:
     for cand in candidates:
         try:
             cdata, cctype = fetch(cand)
-        except (urllib.error.URLError, OSError) as exc:
+            if looks_like_feed(cdata, cctype):
+                feed = parse_feed(cdata, cctype)
+                feed["url"] = cand
+                feed["discovered_from"] = url
+                return feed
+        except (urllib.error.URLError, OSError, ET.ParseError, json.JSONDecodeError, ValueError) as exc:
             errors.append(f"{cand}: {exc}")
             continue
-        if looks_like_feed(cdata, cctype):
-            feed = parse_feed(cdata, cctype)
-            feed["url"] = cand
-            feed["discovered_from"] = url
-            return feed
     raise SystemExit(f"no feed found at {url}; tried {len(candidates)} candidates\n" + "\n".join(errors))
 
 
@@ -196,7 +204,15 @@ def filter_entries(entries: list[dict], limit: int, since: str | None) -> list[d
         cutoff = datetime.fromisoformat(since).replace(tzinfo=UTC) if "T" not in since else datetime.fromisoformat(since)
         if cutoff.tzinfo is None:
             cutoff = cutoff.replace(tzinfo=UTC)
-        entries = [e for e in entries if e["published"] and datetime.fromisoformat(e["published"]) >= cutoff]
+        def _after_cutoff(entry: dict) -> bool:
+            pub = entry.get("published")
+            if not pub:
+                return False
+            try:
+                return datetime.fromisoformat(pub) >= cutoff
+            except ValueError:
+                return False
+        entries = [e for e in entries if _after_cutoff(e)]
     entries.sort(key=lambda e: e["published"] or "", reverse=True)
     return entries[:limit]
 

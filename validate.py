@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent
 TEXT_SUFFIXES = {".md", ".txt", ".py", ".json", ".yaml", ".yml", ".toml", ".cfg", ".ini", ".sh"}
 FORBIDDEN_NAMES = {"auth.json", "auth.lock", ".env", "state.db", "projects.db", "gateway.pid", "gateway.lock"}
 PATTERNS = [
-    ("personal home path", re.compile(r"/(?:home|media)/(?:kyle|dadmin)(?:/|$)", re.IGNORECASE)),
+    ("personal home path", re.compile(r"/(?:home|media)/(?!user(?:/|$)|me(?:/|$)|runner(?:/|$)|ubuntu(?:/|$)|agent(?:/|$)|hermes(?:/|$))[a-z][a-z0-9._-]+(?:/|$)", re.IGNORECASE)),
     ("private key", re.compile(r"BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY")),
     ("GitHub token", re.compile(r"(?:ghp_|github_pat_)[A-Za-z0-9_]{20,}")),
     ("OpenAI-style secret", re.compile(r"(?<![A-Za-z0-9_])sk-[A-Za-z0-9_-]{20,}")),
@@ -95,7 +95,10 @@ def main() -> int:
         if not pack_dir.is_dir():
             errors.append(f"missing pack directory: {pack['path']}")
             continue
-        namespace = pack["namespace"][:-1]
+        if not pack.get("namespace", "").endswith("*"):
+            errors.append(f"invalid pack namespace (must end with '*'): {pack.get('namespace')!r}")
+            continue
+        namespace = pack["namespace"].removesuffix("*")
         pack_key = namespace.rstrip("-")
         pack_keys.add(pack_key)
         manifest = ROOT / pack["manifest"]
@@ -113,16 +116,30 @@ def main() -> int:
             except json.JSONDecodeError as exc:
                 errors.append(f"invalid pack manifest {pack['manifest']}: {exc}")
         profile_dir = pack_dir / "profiles"
-        for child in profile_dir.iterdir():
-            if child.is_dir() and not child.name.startswith(namespace):
-                errors.append(f"wrong namespace in {pack['path']}: {child.name}")
+        if not profile_dir.is_dir():
+            errors.append(f"missing profiles directory: {pack['path']}/profiles")
+        else:
+            for child in profile_dir.iterdir():
+                if child.is_dir() and not child.name.startswith(namespace):
+                    errors.append(f"wrong namespace in {pack['path']}: {child.name}")
         validator = pack_dir / "validate.py"
-        if validator.is_file():
+        if not validator.is_file():
+            errors.append(f"missing pack validator: {pack['path']}/validate.py")
+        else:
             result = subprocess.run([sys.executable, str(validator)], cwd=pack_dir)
             if result.returncode:
                 errors.append(f"pack validator failed: {pack['name']}")
 
     errors.extend(validate_recipes(profile_to_pack, pack_keys))
+
+    # Validate standalone hermes-wear distribution
+    wear_dir = ROOT / "hermes-wear"
+    if not wear_dir.is_dir():
+        errors.append("missing standalone distribution: hermes-wear")
+    else:
+        for req_file in ("SOUL.md", "distribution.yaml", "config.yaml"):
+            if not (wear_dir / req_file).is_file():
+                errors.append(f"hermes-wear: missing {req_file}")
 
     import capabilities
     try:
@@ -138,7 +155,7 @@ def main() -> int:
         errors.append("README profile counts are stale or could not be verified")
 
     for path in ROOT.rglob("*"):
-        if not path.is_file() or ".git" in path.parts or "__pycache__" in path.parts or path.suffix == ".pyc":
+        if path.is_symlink() or not path.is_file() or ".git" in path.parts or "__pycache__" in path.parts or path.suffix == ".pyc":
             continue
         if path.name in FORBIDDEN_NAMES:
             errors.append(f"runtime/private filename committed: {path.relative_to(ROOT)}")

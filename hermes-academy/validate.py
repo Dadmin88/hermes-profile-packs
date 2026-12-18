@@ -14,7 +14,7 @@ AGENCY_PROFILES_DIR = REPO_ROOT / "hermes-agency" / "profiles"
 NAME_RE = re.compile(r"^academy-[a-z0-9]+(?:-[a-z0-9]+)*$")
 SKILL_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 FORBIDDEN = [
-    re.compile(r"/(?:home|media)/(?:kyle|dadmin)(?:/|$)", re.I),
+    re.compile(r"/(?:home|media)/(?!user(?:/|$)|me(?:/|$)|runner(?:/|$)|ubuntu(?:/|$)|agent(?:/|$)|hermes(?:/|$))[a-z][a-z0-9._-]+(?:/|$)", re.I),
     re.compile(r"BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY"),
 ]
 VALID_TARGET_MODES = {"agency-ce-participants", "academy-faculty-except-dean"}
@@ -23,9 +23,13 @@ VALID_TARGET_MODES = {"agency-ce-participants", "academy-faculty-except-dean"}
 def parse_distribution(path: Path) -> dict[str, str]:
     data = {}
     for raw in path.read_text(encoding="utf-8").splitlines():
-        if ":" in raw and not raw.lstrip().startswith("#"):
-            key, value = raw.split(":", 1)
-            data[key.strip()] = value.strip().strip('"').strip("'")
+        if not raw or raw[0].isspace() or raw.lstrip().startswith("#") or ":" not in raw:
+            continue
+        key, value = raw.split(":", 1)
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+            value = value[1:-1]
+        data[key.strip()] = value
     return data
 
 
@@ -278,7 +282,7 @@ def main() -> int:
 
     if manifest.get("profile_count") != len(entries):
         errors.append("profile_count mismatch")
-    if sum(manifest.get("categories", {}).values()) != len(entries):
+    if Counter(p.get("category") for p in entries) != Counter(manifest.get("categories", {})):
         errors.append("category counts mismatch")
     duplicates = [name for name, count in Counter(names).items() if count > 1]
     if duplicates:
@@ -294,11 +298,16 @@ def main() -> int:
         )
 
     validate_routing(manifest, errors)
+    shared_skill_names = {
+        s["name"] for s in manifest.get("shared_skills", [])
+        if isinstance(s, dict) and isinstance(s.get("name"), str)
+    }
 
     for item in entries:
         name = item["name"]
         if not NAME_RE.fullmatch(name):
             errors.append(f"invalid profile name: {name}")
+            continue
         root = ROOT / "profiles" / name
         if not (root / ".no-bundled-skills").is_file():
             errors.append(f"{name}: missing .no-bundled-skills")
@@ -327,9 +336,17 @@ def main() -> int:
                 errors.append(f"{name}/{skill_name}: frontmatter name mismatch")
             if not fm.get("description"):
                 errors.append(f"{name}/{skill_name}: missing description")
+        for skill in sorted((root / "skills").glob("*/*/SKILL.md")):
+            skill_name = skill.parent.name
+            if not SKILL_RE.fullmatch(skill_name):
+                errors.append(f"{name}: invalid nested skill {skill_name}")
+            fm = parse_skill(skill)
+            if fm.get("name") != skill_name:
+                errors.append(f"{name}/{skill_name}: frontmatter name mismatch")
+            if not fm.get("description"):
+                errors.append(f"{name}/{skill_name}: missing description")
 
         own_skills = set(item.get("jobs", []))
-        shared_skill_names = {s["name"] for s in manifest.get("shared_skills", [])}
         non_shared = skills - shared_skill_names
         if own_skills != non_shared:
             errors.append(f"{name}: jobs do not match non-shared skills")
@@ -337,7 +354,7 @@ def main() -> int:
     validate_shared_skills(manifest, errors)
 
     for path in ROOT.rglob("*"):
-        if not path.is_file() or "__pycache__" in path.parts or path.suffix == ".pyc":
+        if path.is_symlink() or not path.is_file() or ".git" in path.parts or "__pycache__" in path.parts or path.suffix == ".pyc":
             continue
         if (
             path.suffix.lower()

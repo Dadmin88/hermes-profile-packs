@@ -2,7 +2,7 @@
 
 A local website for selecting Profile Packs cases, launching bounded runs, inspecting answers and tool traces, reviewing behavior, and comparing baselines. It runs the same native adapter and grader as the CLI. There is no separate hosted service, database, frontend build, or JavaScript dependency installation.
 
-For a demonstrated live baseline/candidate workflow, readiness by case, saved run links and a repeatable Hermes prompt, see the [operational pilot guide](EVAL_OPERATIONAL_PILOT.md). C01 has completed live trials; A02 remains blocked on native distribution preloads. Official pilot verdicts await Kyle’s review.
+For a demonstrated live baseline/candidate workflow, readiness by case, saved run links and a repeatable Hermes prompt, see the [operational pilot guide](EVAL_OPERATIONAL_PILOT.md). C01 has completed live trials; A02 remains blocked on native distribution preloads. Official pilot verdicts await human review.
 
 ## Your first test, in plain English
 
@@ -186,7 +186,7 @@ mcp_servers:
     cwd: /path/to/hermes-profile-packs
 ```
 
-Use absolute paths and the actual reviewing assistant/profile name. Open a new Hermes session after changing its configuration. `--port` must match the workbench port; only `127.0.0.1` is supported. `--timeout` configures the local HTTP timeout (default 10 seconds, maximum 60). No network MCP listener is created. This installation does not add ChatGPT tools. A future ChatGPT integration must extend the existing authenticated Katana-GPT path, keeping the workbench bound to loopback.
+Use absolute paths and the actual reviewing assistant/profile name. Open a new Hermes session after changing its configuration. `--port` must match the workbench port; only `127.0.0.1` is supported. `--timeout` configures the local HTTP timeout (default 10 seconds, maximum 60). No network MCP listener is created. This installation does not add ChatGPT tools. A future ChatGPT integration must extend an authenticated local gateway path, keeping the workbench bound to loopback.
 
 Try asking the configured Hermes profile:
 
@@ -223,7 +223,7 @@ Fetch only the evidence needed for a judgment. Routine status and comparison res
 
 `eval_inspect_case` supplies the rubric; `eval_inspect_trial` supplies the current review template, case/evidence hashes and available event IDs. A proposal needs boolean requirement/prohibited lists in rubric order, quality scores 0–2, a rationale, cited `event:N`/`final:N` IDs, and explicit success-claim review. Copy the hashes exactly. All semantic judgments remain the reviewer's responsibility. Setup, blocked and synthetic trials cannot receive an MCP assistant review; synthetic examples remain distinguishable in comparisons. Historical records still load.
 
-To allow saving, deliberately add `--enable-review-submission` to the adapter startup arguments. Submission is a separate tool call and always attributes the review to `Assistant: <configured identity>`, never to Kyle. It uses the existing evidence-bound review endpoint and grader. Stale hashes or nonexistent citations are rejected. A proposal alone leaves the stored verdict unchanged.
+To allow saving, deliberately add `--enable-review-submission` to the adapter startup arguments. Submission is a separate tool call and always attributes the review to `Assistant: <configured identity>`, never to a human reviewer. It uses the existing evidence-bound review endpoint and grader. Stale hashes or nonexistent citations are rejected. A proposal alone leaves the stored verdict unchanged.
 
 ### Reproduce the MCP acceptance check
 
@@ -238,12 +238,12 @@ This uses an actual stdio MCP client, compares the synthetic A02 pair against th
 
 For automated validation, install `evals/requirements-mcp.txt` in the test environment before the AGENTS.md suites. The MCP tests use a real stdio client and local HTTP server, with deterministic fixtures for failure, busy jobs, cancellation, token rotation/rejection, unavailable server, bounded inputs and separately enabled reviews.
 
-### MCP acceptance on Katana (2026-11-14)
+### Local MCP acceptance (2026-11-14)
 
-- Installed the adapter in an isolated environment and registered `profile-eval-workbench` in the existing `katana` profile. Review submission is disabled. No ChatGPT connector surface or network listener was added.
+- Installed the adapter in an isolated environment and registered `profile-eval-workbench` in the local reviewer profile. Review submission is disabled. No ChatGPT connector surface or network listener was added.
 - An actual SDK stdio client found 11 tools, compared the saved synthetic A02 pair, retrieved baseline `event:4` and candidate `event:6`, and received a valid PNG image. Its comparison and event results matched the workbench HTTP API used by the browser.
 - That client started **MCP acceptance · C01 setup**, run `c74a377e93aa4de09c210d02c106796f`. It finished with execution `PREFLIGHT`: installation verified, no behavior evaluated. The MCP status includes the browser's `SETUP OK` display label while preserving the grader's `BLOCKED` behavioral verdict. `NEEDS REVIEW` similarly describes a completed trial waiting for semantic review.
-- A second check used Hermes' own installed MCP client and the exact `katana` profile configuration to discover the tools and read that same run. This checks protocol compatibility without calling a model.
-- Browser verification opened a copy of the exact setup record in the cloud workbench, followed its run/trial link, and inspected the A02 pair, citations and screenshot label. Direct control of Katana's browser was unavailable; the original run's presence and matching evidence were checked against Katana's loopback API. To reproduce on Katana, open `http://localhost:8765/#run=c74a377e93aa4de09c210d02c106796f&case=C01&repetition=0`, or click **Run history → MCP acceptance · C01 setup → C01**.
-- Error tests also ran on Katana through actual stdio clients: invalid IDs, unavailable service, an active job, token rotation, cancellation, bounded inputs and gated reviews. HTTP errors are explicitly closed to prevent delayed diagnostic warnings containing response text.
+- A second check used Hermes' own installed MCP client and the exact local reviewer profile configuration to discover the tools and read that same run. This checks protocol compatibility without calling a model.
+- Browser verification opened a copy of the exact setup record in the cloud workbench, followed its run/trial link, and inspected the A02 pair, citations and screenshot label. Direct control of the local browser was unavailable; the original run's presence and matching evidence were checked against the local loopback API. To reproduce locally, open `http://localhost:8765/#run=c74a377e93aa4de09c210d02c106796f&case=C01&repetition=0`, or click **Run history → MCP acceptance · C01 setup → C01**.
+- Error tests also ran locally through actual stdio clients: invalid IDs, unavailable service, an active job, token rotation, cancellation, bounded inputs and gated reviews. HTTP errors are explicitly closed to prevent delayed diagnostic warnings containing response text.
 - **Live model evaluations: zero.** A02 remains synthetic; C01 is a real installation-only check. These checks establish MCP/workbench integration, not profile quality.

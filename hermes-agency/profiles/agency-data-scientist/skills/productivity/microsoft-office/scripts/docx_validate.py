@@ -55,11 +55,16 @@ def validate(path: str) -> dict:
     issues: list[dict] = []
 
     try:
-        zf = zipfile.ZipFile(path)
+        zf_ctx = zipfile.ZipFile(path)
     except (OSError, zipfile.BadZipFile) as exc:
         _issue(issues, "error", "not-a-zip", str(exc))
         return {"ok": False, "issues": issues}
 
+    with zf_ctx as zf:
+        return _validate_zip(path, zf, issues)
+
+
+def _validate_zip(path: str, zf: zipfile.ZipFile, issues: list[dict]) -> dict:
     names = set(zf.namelist())
     bad = zf.testzip()
     if bad is not None:
@@ -98,7 +103,11 @@ def validate(path: str) -> dict:
         rel_ids_by_source[source_part or "_package"] = ids
 
     # --- r:id / r:embed references in document.xml -----------------------
-    doc_root = etree.fromstring(zf.read("word/document.xml"))
+    try:
+        doc_root = etree.fromstring(zf.read("word/document.xml"))
+    except (KeyError, etree.XMLSyntaxError) as exc:
+        _issue(issues, "error", "malformed-xml", f"word/document.xml: {exc}")
+        return {"ok": False, "issues": issues}
     doc_rels = rel_ids_by_source.get("word", {})
     for el in doc_root.iter():
         for attr in (f"{{{R}}}id", f"{{{R}}}embed", f"{{{R}}}link"):
@@ -119,9 +128,12 @@ def validate(path: str) -> dict:
     # --- styles referenced exist ------------------------------------------
     defined = set()
     if "word/styles.xml" in names:
-        styles_root = etree.fromstring(zf.read("word/styles.xml"))
-        defined = {s.get(f"{{{W}}}styleId")
-                   for s in styles_root.iter(f"{{{W}}}style")}
+        try:
+            styles_root = etree.fromstring(zf.read("word/styles.xml"))
+            defined = {s.get(f"{{{W}}}styleId")
+                       for s in styles_root.iter(f"{{{W}}}style")}
+        except etree.XMLSyntaxError as exc:
+            _issue(issues, "error", "malformed-xml", f"word/styles.xml: {exc}")
     for tag, attr in ((f"{{{W}}}pStyle", f"{{{W}}}val"),
                       (f"{{{W}}}rStyle", f"{{{W}}}val"),
                       (f"{{{W}}}tblStyle", f"{{{W}}}val")):

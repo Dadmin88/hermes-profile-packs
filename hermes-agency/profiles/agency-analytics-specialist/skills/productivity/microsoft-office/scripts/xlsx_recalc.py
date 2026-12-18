@@ -78,13 +78,13 @@ def main(argv=None):
         return 0
 
     with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, "HOME": tmp}
         proc = subprocess.run(
-            [soffice, "--headless", "--calc", "--convert-to", "xlsx:Calc "
-             "MS Excel 2007 XML", "--outdir", tmp, str(src)],
+            [soffice, "--headless", f"-env:UserInstallation={Path(tmp).as_uri()}",
+             "--calc", "--convert-to", "xlsx:Calc MS Excel 2007 XML",
+             "--outdir", tmp, str(src)],
             capture_output=True, text=True, encoding="utf-8",
-            timeout=args.timeout,
-            env={"HOME": tmp, "PATH": Path(soffice).parent.as_posix()
-                 + ":/usr/bin:/bin"}, check=False)
+            timeout=args.timeout, env=env, check=False)
         produced = Path(tmp) / (src.stem + ".xlsx")
         if proc.returncode != 0 or not produced.exists():
             print(json.dumps({"ok": False,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shlex
 from pathlib import Path
 import shutil
 import subprocess
@@ -14,7 +15,7 @@ MANIFEST = ROOT / "council.json"
 
 
 def run(command: list[str]) -> None:
-    print("+", " ".join(command))
+    print("+", shlex.join(command))
     subprocess.run(command, check=True)
 
 

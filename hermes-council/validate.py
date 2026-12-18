@@ -21,10 +21,13 @@ FORBIDDEN = [
 def parse_distribution(path: Path) -> dict[str, str]:
     data: dict[str, str] = {}
     for raw in path.read_text(encoding="utf-8").splitlines():
-        if ":" not in raw or raw.lstrip().startswith("#"):
+        if not raw or raw[0].isspace() or raw.lstrip().startswith("#") or ":" not in raw:
             continue
         key, value = raw.split(":", 1)
-        data[key.strip()] = value.strip().strip('"').strip("'")
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+            value = value[1:-1]
+        data[key.strip()] = value
     return data
 
 
@@ -89,6 +92,15 @@ def main() -> int:
             skill_names.add(skill_name)
             if not SKILL_RE.fullmatch(skill_name):
                 errors.append(f"{name}: invalid skill name {skill_name}")
+            frontmatter = parse_skill_frontmatter(skill)
+            if frontmatter.get("name") != skill_name:
+                errors.append(f"{name}/{skill_name}: skill frontmatter name mismatch")
+            if not frontmatter.get("description"):
+                errors.append(f"{name}/{skill_name}: skill frontmatter missing description")
+        for skill in sorted(skill_root.glob("*/*/SKILL.md")):
+            skill_name = skill.parent.name
+            if not SKILL_RE.fullmatch(skill_name):
+                errors.append(f"{name}: invalid nested skill name {skill_name}")
             frontmatter = parse_skill_frontmatter(skill)
             if frontmatter.get("name") != skill_name:
                 errors.append(f"{name}/{skill_name}: skill frontmatter name mismatch")

@@ -122,7 +122,7 @@ def main():
         print(f"Error: File is not valid JSON: {e}")
         sys.exit(1)
 
-    if "elements" not in doc:
+    if not isinstance(doc, dict) or "elements" not in doc:
         print("Warning: File does not contain an 'elements' key. Uploading anyway.")
 
     url = upload(content)

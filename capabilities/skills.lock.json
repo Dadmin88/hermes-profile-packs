@@ -87,7 +87,7 @@
         "LICENSE": "821556e6336796450ab852d375117b48a4887e71d255794fd6318d99982a5ab6",
         "REVIEW.md": "615f3296bde1733d964fd5acff53788b1e42aade3c1356ad1cf3a70240f46054",
         "SKILL.md": "bbf50ae6ad27ac65df58c32929dc60d8bb059bdf68b1fb4309855d8b06d840fe",
-        "scripts/search_arxiv.py": "3c388081728fa350883a5a8846c8e29d9dee9e0db68fd8268f37b68f4042fd9d"
+        "scripts/search_arxiv.py": "432bc0ab6e7a41e4a7b5752c7663477ce29419969484482508060b11b6164f0a"
       },
       "adaptations": {
         "SKILL.md": "On-demand profile-safe scope, dependency/credential/egress consent, missing-prerequisite fallbacks, and targeted compatibility/security corrections. See REVIEW.md.",
@@ -118,7 +118,7 @@
         "references/citation-formats.md": "0cf381542b4c636cc7e365f9213e41d284d346b14eebe0abea4cfa78e728b1ae",
         "references/grounding-rationale.md": "2835754857ea05a1c801e88a50d4c2b4cc6ebd52cc4cc1f5741dba05f5af73c1",
         "scripts/_hermes_home.py": "e2fba7b30ee22afdb21e8411b6a18431da6efc9ec3ef55e2223481bf906f4376",
-        "scripts/sources.py": "0c216e29e092faedcaa1ebae129db15dfc100465169490704b3628446db96788"
+        "scripts/sources.py": "4fc83f14a0d2ff1bb3f49a525e350862bdaac87108d182b1b298c35b4a0c4691"
       },
       "adaptations": {
         "SKILL.md": "On-demand profile-safe scope, dependency/credential/egress consent, missing-prerequisite fallbacks, and targeted compatibility/security corrections. See REVIEW.md."
@@ -142,7 +142,7 @@
         "LICENSE": "821556e6336796450ab852d375117b48a4887e71d255794fd6318d99982a5ab6",
         "REVIEW.md": "89502014e2145c4a13cd28d78e8dc7c39367e200a4d0ea7d9c7260ea067d6652",
         "SKILL.md": "ef03fca64d4fd4ece49b9f25128bcf573c479b6cd6d69727f25e28cf820e5bff",
-        "scripts/recover_page.py": "22b996996ae2bf252b31cfd2636231f08936729a381dce7ba8bfa4afb8ffe8c6"
+        "scripts/recover_page.py": "b30bac791dad3e378af8dab42de5479b0fe76083ff921509f271765275ca986b"
       },
       "adaptations": {
         "SKILL.md": "On-demand profile-safe scope, dependency/credential/egress consent, missing-prerequisite fallbacks, and targeted compatibility/security corrections. See REVIEW.md."
@@ -244,28 +244,25 @@
         "references/revisions-and-comments.md": "cd861f6e9ea77767b1a5e2ec3f48dd620b0664811d8f204c59c61571b408e9ba",
         "references/word.md": "102ed2e3986f3b0c283062ae020f9569255f1894f5fa989a26a970db81023455",
         "scripts/csv_to_xlsx.py": "4fb97f8e656d50c02d3c890c53b7864d5066a282b2568e552e168bd297c27c91",
-        "scripts/docx_comments.py": "1ab18ff6d84532f64d0a640c079ad37bee2d0e8ee91db203c438e5a98a1a5871",
+        "scripts/docx_comments.py": "ef5b288f2d286894d561930155b235fdd090ea27109e543e6d45b7d90ff21bfc",
         "scripts/docx_common.py": "2f25c7b13aa9f5f12d7ac14eabade638bf9b2dc6b8e54739f73fb42b68a27029",
         "scripts/docx_create.py": "8391869c97ab804374dddadff4fbebc060120c0b973d06133f84487cc2c442d5",
         "scripts/docx_edit.py": "00feef0a58a318406077020a017dd0b2673daaef93e0bda81fa9437b237180ff",
         "scripts/docx_read.py": "00b4eaea70eef5e4eb8993ae1357ed35f74b765d998740e3edde13b7327bc3e3",
         "scripts/docx_revisions.py": "d0eed5c718ebc8a0d7e9f8ae80fe22b19e922202ba57a936db28092f2031e15b",
         "scripts/docx_template.py": "aed1b1db212b72995bd47a28e6c9928a4d02d7596615f1dadf12cd43a4f34219",
-        "scripts/docx_validate.py": "66c1d307e940803e1505002477ced7ac156524566f16d29913807443a8d8826c",
+        "scripts/docx_validate.py": "82f5232cf613ac69612bba6324f5b31f9ddbcb52699724583a08fbd62654a68d",
         "scripts/pptx_create.py": "06f52918293b3440b9cdc372b65dbf3d1da0e50ca0ccaeedfa1f5eef0d975fb8",
         "scripts/pptx_edit.py": "edba76ade302c9889ffbe78b1ff8512f7b898b7871b60c24a6affa57c5ec403a",
         "scripts/pptx_from_template.py": "69101b5e8d5b34f732539673fc27100b8a9454242bd5715c221c169d0214f063",
         "scripts/pptx_read.py": "b2a6e246e40a6728e5e0e8bf2c4cbe4f788ab8c40bdb1b89e339571a34fdbc71",
-        "scripts/pptx_render.py": "c50e972b35ad1586e2a73d80c31d8744dda0a60c9d25e888fe04c349ecc1e7af",
+        "scripts/pptx_render.py": "fbd2094eee80f13d3d7fa1200eef619cb77bd356d18749f4f474213480f7acc6",
         "scripts/xlsx_create.py": "f6be8af8dfe1ad70c3456cf3063276e74d9453b7f1d2b65e08b0dad5bfeed417",
         "scripts/xlsx_edit.py": "f689b1c3ae284656a95b149cef95c0599b2774cb639c0103926bf25fa4c4a9cc",
         "scripts/xlsx_read.py": "5ab31b1b417efea11a8af7b15c6aa5f26d6d966effefaa19af604c1fa0ca0916",
-        "scripts/xlsx_recalc.py": "33b4143ce9dcf73e7f98c2a62030c6449fe7263d87254f916050d552b32bd496",
+        "scripts/xlsx_recalc.py": "85303752fa47049ffe0b85b73ea4e1738191ce0f0aa4b7a28815b74828a2fa8e",
         "scripts/xlsx_restructure.py": "8a039e0cd04e70d3f329c4919ce68d5570280955e4a6987e4867e6bc6bb3535e",
-        "scripts/xlsx_to_csv.py": "a141b37a01bad031970177fc48aa501524067cd882b58c9a4cf4e543e52fc896",
-        "tests/test_docx_skill.py": "ce979eafad377f1abd2e57afe255198cc3d635a2000976f6b5e7166ef39654c3",
-        "tests/test_powerpoint_skill.py": "3e26726b2e2918b012bafeeee31c5c9b704350393f3124529e69a431ab6d93b3",
-        "tests/test_xlsx_skill.py": "867939b73c109c0d3fbe05d8e0b88a9a0e6dad73ffafab26d222e7384a8d8c1e"
+        "scripts/xlsx_to_csv.py": "a141b37a01bad031970177fc48aa501524067cd882b58c9a4cf4e543e52fc896"
       },
       "adaptations": {
         "SKILL.md": "On-demand profile-safe scope, dependency/credential/egress consent, missing-prerequisite fallbacks, and targeted compatibility/security corrections. See REVIEW.md."
@@ -289,7 +286,7 @@
         "LICENSE": "821556e6336796450ab852d375117b48a4887e71d255794fd6318d99982a5ab6",
         "REVIEW.md": "7b1ee905a0ce42a10412c5e749269ac36a3b83c888be1eba47e3311335560d17",
         "SKILL.md": "e57bcfa3d294c472ccfa1c327653b0545609d737e7c6d7d83e4a8f4a68f6d15f",
-        "scripts/maps_client.py": "94960e451d549766070c999f4979bd69ea956381b40c4d5b05bfa6c0501e7ffb"
+        "scripts/maps_client.py": "2a951aedd28883d186592d815d107ca1ad16b0cc3529bcfb3686e793d156fd84"
       },
       "adaptations": {
         "SKILL.md": "On-demand profile-safe scope, dependency/credential/egress consent, missing-prerequisite fallbacks, and targeted compatibility/security corrections. See REVIEW.md."
@@ -630,7 +627,7 @@
         "references/colors.md": "4546bb6756acb1ea2fd3a917c6883b2cee054345d3268fe8b377275fa590092c",
         "references/dark-mode.md": "792ad854261dac0baeb6b808f781a70576c891b7fee2c2576df0ad52197b4370",
         "references/examples.md": "d476d5f1d59b39b9178a2e8cafb02b1e1f6cf4545b3fde6f1821e3696726edfc",
-        "scripts/upload.py": "d3d88dfd8930942a5f4ab51f830dbcf245939bfb546dd00d073205d888996a65"
+        "scripts/upload.py": "f8c4b7277f5857e560a8f31138871aa6dcae566bd49bbca91f83522e75b0160c"
       },
       "adaptations": {
         "SKILL.md": "On-demand profile-safe scope, dependency/credential/egress consent, missing-prerequisite fallbacks, and targeted compatibility/security corrections. See REVIEW.md. Trailing whitespace/EOF normalized for source distribution.",
@@ -726,7 +723,7 @@
         "LICENSE": "821556e6336796450ab852d375117b48a4887e71d255794fd6318d99982a5ab6",
         "REVIEW.md": "0eec0ecf712970291dac95d2a2440eaa97b96b04d4e01266bcc24f1ebb3ad69b",
         "SKILL.md": "c5afe2283cd0866024cb9f80036bdc059115a63968cd79f4f27da8bcb10cf5a5",
-        "scripts/feed.py": "b33392b1a87cb84ea3550d243f06bc213a0320d684f16be568956ecd7c78d5cb"
+        "scripts/feed.py": "a845a2c297494f420e87746fc6b45167130db136f99f4a0aab43c1a0f5781b46"
       },
       "adaptations": {
         "SKILL.md": "On-demand profile-safe scope, dependency/credential/egress consent, missing-prerequisite fallbacks, and targeted compatibility/security corrections. See REVIEW.md."
@@ -808,9 +805,9 @@
         "SKILL.md": "69946e6c7dd570ba786f0335780817fee00c7ef2fa0527d379867139f64413c3",
         "references/palettes.md": "ee2f510b1b3a6913f6ec19fb716573c173d8d251413fde4a8622009d6b5934fa",
         "scripts/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        "scripts/palettes.py": "102f8fa198ab00eb14ef37dcfc4db274a81e0522cd311e24f08ba24eb7e0962a",
+        "scripts/palettes.py": "7c96e8e5c8e677870be45b78a4c18ae0228820cc9c14365ea9b63ecf60be03a0",
         "scripts/pixel_art.py": "16835553dc7350f32c03c600c5ff8811b4ea08fc324713b2ebd5f23f72bc5a22",
-        "scripts/pixel_art_video.py": "7a920e43e3f2a5c6f356b83852f2f327001bb6f7053327f31f3bd6800e663c7a"
+        "scripts/pixel_art_video.py": "f3d6c9627e4f741c756afaff3e06c3813224f15c31c3371a590c1602ee5774a1"
       },
       "adaptations": {
         "SKILL.md": "Use profile-relative discovery, explicit local inputs and outputs, and document RGB/overlay limitations. See REVIEW.md.",
@@ -862,7 +859,7 @@
         "references/threejs.md": "8c6b5a8926b99665fc8db47241ba7dc59542dfbbc8b72a4782bd9fdd95971f64",
         "references/validation.md": "df3480af8d43abd3cfb3df7de7aa2fc5b9b1cda759c5d786ba7182af3f2bf081",
         "scripts/r2g/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        "scripts/r2g/core.py": "2cc51873c0bdc7cac3808d3d8f7984f33d704d17d5f068bfe8d931600b8d0a51",
+        "scripts/r2g/core.py": "262f701e485c007796ee7513663d4ec352bced4e2729440ff8ab4d31d6280252",
         "scripts/r2g/fal.py": "10f7debd72522cfc71fe32c20c7de4bebfaaff4041ba1eae88fba82fe65a2f8c",
         "scripts/r2g/media.py": "7dad7d72517e1926a8efa9e4289a8149902c1e8bc0a8b9fe7be75724a480b5a7",
         "scripts/r2g/viewer.py": "d56df55277ceaff2493574435983634919fc9dce15d4935bc3edb50324c65c51",

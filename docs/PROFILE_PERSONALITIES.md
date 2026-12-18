@@ -1,6 +1,6 @@
 # Profile personality standard
 
-Status: **source rollout authored for all 167 Profile Packs distributions** (114 Agency, 30 Academy, 22 Council and Wear). Packaging and focused tests passed on a disposable branch. The native changes are not installed into everyday profiles, and this document does not claim complete behavioral certification for 167 personalities.
+Status: **source rollout authored for all 168 Profile Packs distributions** (114 Agency, 31 Academy, 22 Council and Wear). Packaging and focused tests passed on a disposable branch. The native changes are not installed into everyday profiles, and this document does not claim complete behavioral certification for 168 personalities.
 
 ## Intent
 
@@ -102,7 +102,7 @@ the packager **combines** the MCP seed with the personality in the same
 `config.yaml`. It never discards the MCP seed to add personality.
 Two restrictive distributions, `agency-orchestrator` and `hermes-wear`,
 also retain their original native tool restrictions through canonical,
-reviewed `capabilities/preserved-config-seeds.json`. All 167 personalizations
+reviewed `capabilities/preserved-config-seeds.json`. All 168 personalizations
 are deterministic and can be checked for drift.
 `python capabilities.py --check` must detect missing or stale generated
 config. `python capabilities.py --write` modifies only source-tree
@@ -231,7 +231,7 @@ full-catalog personality evaluation.
 
 ## Release and rollout gates
 
-1. Ensure all 167 manifest identities have an exact reviewed personality
+1. Ensure all 168 manifest identities have an exact reviewed personality
    source and deterministic native `config.yaml` output.
 2. Run the normal source validator and test suite once for the complete
    rollout. No unbounded A/B study is required.

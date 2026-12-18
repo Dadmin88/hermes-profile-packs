@@ -117,21 +117,28 @@ class _LedgerLock:
         self.lock_path = path.with_suffix(path.suffix + ".lock")
         self.timeout = timeout
         self.fd: int | None = None
+        self._owned = False
 
     def __enter__(self) -> _LedgerLock:
         self.lock_path.parent.mkdir(parents=True, exist_ok=True)
         deadline = time.monotonic() + self.timeout
+        broke_stale = False
         while True:
             try:
                 self.fd = os.open(str(self.lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                self._owned = True
                 return self
             except FileExistsError:
                 if time.monotonic() >= deadline:
-                    # Assume a stale lock from a crashed run.
+                    if broke_stale:
+                        return self
+                    # Assume a stale lock from a crashed run; break at most once.
+                    broke_stale = True
                     try:
                         self.lock_path.unlink()
                     except OSError:
                         return self
+                    deadline = time.monotonic() + self.timeout
                     continue
                 time.sleep(0.05)
 
@@ -141,10 +148,13 @@ class _LedgerLock:
                 os.close(self.fd)
             except OSError:
                 pass
-        try:
-            self.lock_path.unlink()
-        except OSError:
-            pass
+            self.fd = None
+        if self._owned:
+            self._owned = False
+            try:
+                self.lock_path.unlink()
+            except OSError:
+                pass
 
 
 # ---------------------------------------------------------------------------
@@ -158,13 +168,20 @@ def _by_url(sources: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
 
 def add_sources(
     path: Path,
-    urls: Iterable[str],
+    urls: Iterable[str | tuple[str, str | None]],
     title: str | None = None,
     accessed: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Register urls, returning their ledger entries (existing or new)."""
-    urls = [u for u in (str(u).strip() for u in urls) if u]
-    if not urls:
+    """Register urls (or (url, title) pairs), returning their ledger entries."""
+    items: list[tuple[str, str | None]] = []
+    for item in urls:
+        if isinstance(item, tuple):
+            raw_u, item_title = str(item[0]).strip(), item[1]
+        else:
+            raw_u, item_title = str(item).strip(), title
+        if raw_u:
+            items.append((raw_u, item_title))
+    if not items:
         return []
     with _LedgerLock(path):
         data = load_ledger(path)
@@ -172,19 +189,19 @@ def add_sources(
         index = _by_url(sources)
         out: list[dict[str, Any]] = []
         changed = False
-        for raw in urls:
+        for raw, item_title in items:
             key = normalize_url(raw)
             existing = index.get(key)
             if existing is not None:
-                if title and not existing.get("title"):
-                    existing["title"] = title
+                if item_title and not existing.get("title"):
+                    existing["title"] = item_title.strip()
                     changed = True
                 out.append(existing)
                 continue
             entry = {
                 "id": len(sources) + 1,
                 "url": key,
-                "title": (title or "").strip(),
+                "title": (item_title or "").strip(),
                 "accessed": accessed or time.strftime("%Y-%m-%d"),
             }
             sources.append(entry)
@@ -341,8 +358,12 @@ def _split_draft(text: str) -> tuple[str, dict[int, str]]:
     """
     lines = text.splitlines()
     header_idx = -1
+    in_fence = False
     for i, line in enumerate(lines):
-        if _SOURCES_HEADER_RE.match(line):
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            continue
+        if not in_fence and _SOURCES_HEADER_RE.match(line):
             header_idx = i
     listed: dict[int, str] = {}
     if header_idx >= 0:
@@ -374,8 +395,12 @@ def _strip_sources_block(text: str) -> str:
     """
     lines = text.splitlines()
     header_idx = -1
+    in_fence = False
     for i, line in enumerate(lines):
-        if _SOURCES_HEADER_RE.match(line):
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            continue
+        if not in_fence and _SOURCES_HEADER_RE.match(line):
             header_idx = i
     if header_idx < 0:
         return text
@@ -598,8 +623,7 @@ def main(argv: list[str] | None = None) -> int:
         if not pairs:
             print("no urls found in input", file=sys.stderr)
             return 1
-        for url, title in pairs:
-            entry = add_sources(path, [url], title=title or None)[0]
+        for entry in add_sources(path, [(u, t or None) for u, t in pairs]):
             print(f"[{entry['id']}] {entry['url']}")
         return 0
 

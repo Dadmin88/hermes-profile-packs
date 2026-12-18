@@ -10,6 +10,7 @@ Usage:
     python search_arxiv.py --id 2402.03300
     python search_arxiv.py --id 2402.03300,2401.12345
 """
+import re
 import sys
 import urllib.request
 import urllib.parse
@@ -41,7 +42,7 @@ def search(query=None, author=None, category=None, ids=None, max_results=5, sort
     params['sortBy'] = sort_map.get(sort, sort)
     params['sortOrder'] = 'descending'
 
-    url = "https://export.arxiv.org/api/query?" + "&".join(f"{k}={v}" for k, v in params.items())
+    url = "https://export.arxiv.org/api/query?" + urllib.parse.urlencode(params, safe="+:")
 
     req = urllib.request.Request(url, headers={'User-Agent': 'HermesAgent/1.0'})
     with urllib.request.urlopen(req, timeout=15) as resp:
@@ -58,16 +59,23 @@ def search(query=None, author=None, category=None, ids=None, max_results=5, sort
     if total is not None:
         print(f"Found {total.text} results (showing {len(entries)})\n")
 
+    def _elem_text(parent, tag: str) -> str:
+        el = parent.find(tag, NS)
+        return (el.text or "").strip() if el is not None else ""
+
     for i, entry in enumerate(entries):
-        title = entry.find('a:title', NS).text.strip().replace('\n', ' ')
-        raw_id = entry.find('a:id', NS).text.strip()
+        title = _elem_text(entry, 'a:title').replace('\n', ' ')
+        raw_id = _elem_text(entry, 'a:id')
         full_id = raw_id.split('/abs/')[-1] if '/abs/' in raw_id else raw_id
-        arxiv_id = full_id.split('v')[0]  # base ID for links
-        published = entry.find('a:published', NS).text[:10]
-        updated = entry.find('a:updated', NS).text[:10]
-        authors = ', '.join(a.find('a:name', NS).text for a in entry.findall('a:author', NS))
-        summary = entry.find('a:summary', NS).text.strip().replace('\n', ' ')
-        cats = ', '.join(c.get('term') for c in entry.findall('a:category', NS))
+        arxiv_id = re.sub(r'v\d+$', '', full_id)  # base ID for links
+        published = _elem_text(entry, 'a:published')[:10]
+        updated = _elem_text(entry, 'a:updated')[:10]
+        authors = ', '.join(
+            name for a in entry.findall('a:author', NS)
+            if (name := _elem_text(a, 'a:name'))
+        )
+        summary = _elem_text(entry, 'a:summary').replace('\n', ' ')
+        cats = ', '.join(c.get('term') for c in entry.findall('a:category', NS) if c.get('term'))
 
         version = full_id[len(arxiv_id):] if full_id != arxiv_id else ""
         print(f"{i+1}. {title}")

@@ -2,7 +2,7 @@
 name: x-builder-content-operator
 description: Use when operating a technical builder's X content.
 version: 1.0.0
-author: Katana
+author: Dadmin88
 license: MIT
 metadata:
   hermes:
