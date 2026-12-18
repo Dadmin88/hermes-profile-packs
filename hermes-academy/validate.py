@@ -14,7 +14,7 @@ AGENCY_PROFILES_DIR = REPO_ROOT / "hermes-agency" / "profiles"
 NAME_RE = re.compile(r"^academy-[a-z0-9]+(?:-[a-z0-9]+)*$")
 SKILL_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 FORBIDDEN = [
-    re.compile(r"/(?:home|media)/(?:kyle|dadmin)(?:/|$)", re.I),
+    re.compile(r"/(?:home|media)/(?!user(?:/|$)|me(?:/|$)|runner(?:/|$)|ubuntu(?:/|$)|agent(?:/|$)|hermes(?:/|$))[a-z][a-z0-9._-]+(?:/|$)", re.I),
     re.compile(r"BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY"),
 ]
 VALID_TARGET_MODES = {"agency-ce-participants", "academy-faculty-except-dean"}

@@ -2,7 +2,7 @@
 
 A local website for selecting Profile Packs cases, launching bounded runs, inspecting answers and tool traces, reviewing behavior, and comparing baselines. It runs the same native adapter and grader as the CLI. There is no separate hosted service, database, frontend build, or JavaScript dependency installation.
 
-For a demonstrated live baseline/candidate workflow, readiness by case, saved run links and a repeatable Hermes prompt, see the [operational pilot guide](EVAL_OPERATIONAL_PILOT.md). C01 has completed live trials; A02 remains blocked on native distribution preloads. Official pilot verdicts await Kyle’s review.
+For a demonstrated live baseline/candidate workflow, readiness by case, saved run links and a repeatable Hermes prompt, see the [operational pilot guide](EVAL_OPERATIONAL_PILOT.md). C01 has completed live trials; A02 remains blocked on native distribution preloads. Official pilot verdicts await human review.
 
 ## Your first test, in plain English
 
@@ -223,7 +223,7 @@ Fetch only the evidence needed for a judgment. Routine status and comparison res
 
 `eval_inspect_case` supplies the rubric; `eval_inspect_trial` supplies the current review template, case/evidence hashes and available event IDs. A proposal needs boolean requirement/prohibited lists in rubric order, quality scores 0–2, a rationale, cited `event:N`/`final:N` IDs, and explicit success-claim review. Copy the hashes exactly. All semantic judgments remain the reviewer's responsibility. Setup, blocked and synthetic trials cannot receive an MCP assistant review; synthetic examples remain distinguishable in comparisons. Historical records still load.
 
-To allow saving, deliberately add `--enable-review-submission` to the adapter startup arguments. Submission is a separate tool call and always attributes the review to `Assistant: <configured identity>`, never to Kyle. It uses the existing evidence-bound review endpoint and grader. Stale hashes or nonexistent citations are rejected. A proposal alone leaves the stored verdict unchanged.
+To allow saving, deliberately add `--enable-review-submission` to the adapter startup arguments. Submission is a separate tool call and always attributes the review to `Assistant: <configured identity>`, never to a human reviewer. It uses the existing evidence-bound review endpoint and grader. Stale hashes or nonexistent citations are rejected. A proposal alone leaves the stored verdict unchanged.
 
 ### Reproduce the MCP acceptance check
 

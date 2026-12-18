@@ -142,7 +142,7 @@
         "LICENSE": "821556e6336796450ab852d375117b48a4887e71d255794fd6318d99982a5ab6",
         "REVIEW.md": "89502014e2145c4a13cd28d78e8dc7c39367e200a4d0ea7d9c7260ea067d6652",
         "SKILL.md": "ef03fca64d4fd4ece49b9f25128bcf573c479b6cd6d69727f25e28cf820e5bff",
-        "scripts/recover_page.py": "b3bcba8e25d345915890fb450fe2aa5df7c19dea72439188579d69dc49190976"
+        "scripts/recover_page.py": "b30bac791dad3e378af8dab42de5479b0fe76083ff921509f271765275ca986b"
       },
       "adaptations": {
         "SKILL.md": "On-demand profile-safe scope, dependency/credential/egress consent, missing-prerequisite fallbacks, and targeted compatibility/security corrections. See REVIEW.md."

@@ -148,7 +148,7 @@ def try_wayback(url: str, timeout: int) -> dict | None:
 def try_archive_today(url: str, timeout: int) -> dict | None:
     for host in ARCHIVE_TODAY_HOSTS:
         fetch_url = f"https://{host}/newest/{url}"
-        status, body, final_url = _fetch_follow(fetch_url, timeout, retries_on_429=0)
+        status, body, final_url = _fetch_follow(fetch_url, timeout)
         if status != 200:
             continue
         if validate(body, "archive_today", url):

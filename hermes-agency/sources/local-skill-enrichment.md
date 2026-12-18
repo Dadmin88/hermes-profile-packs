@@ -1,6 +1,6 @@
-# Katana local skill enrichment
+# Local skill enrichment
 
-- Source: Kyle French's local Katana Hermes profile skill library
+- Source: Kyle French's local workstation Hermes profile skill library
 - Source inventory: 213 complete skills reviewed
 - Review date: 2026-08-13
 - License gate: only skills declaring MIT were imported
@@ -18,4 +18,4 @@ Imported skills:
 | `agency-social-media-manager` | `x-builder-content-operator` | Generalized builder-specific wording and removed account-specific research notes |
 | `agency-systems-architect` | `architecture-diagram` | None |
 
-The source skills were copied as complete directories, including their useful references, templates, and scripts. They are vendored distribution content; installed profiles do not fetch them from the local Katana profile at runtime.
+The source skills were copied as complete directories, including their useful references, templates, and scripts. They are vendored distribution content; installed profiles do not fetch them from a local workstation profile at runtime.
