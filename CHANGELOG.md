@@ -4,6 +4,10 @@ All notable changes to Hermes Profile Packs will be documented here.
 
 ## Unreleased
 
+### Game development capabilities
+
+- Recovered PR #37 onto `main`: added 12 reviewed game-production skills and local tool workflows to 17 Agency profiles, plus disabled, role-specific Godot MCP templates with a pinned source build and patch removing generic runtime evaluation. See `docs/AGENCY_GAME_DEVELOPMENT.md`.
+
 ### Pack registry
 
 - `install.py` and `scripts/update_readme_counts.py` read the packs from `packs.json` instead of a fixed list of three. A pack may carry its own `display_name` and recommendation `hints` there. Nothing changes for Agency, Council and Academy.
