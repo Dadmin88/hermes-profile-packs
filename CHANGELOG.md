@@ -6,6 +6,8 @@ All notable changes to Hermes Profile Packs will be documented here.
 
 ### Game development capabilities
 
+- Recovered PR #39 onto `main`: equipped `agency-fullstack-engineer` with `openapi-spec-generation`, `playwright-cli`, `supabase-postgres-best-practices`, reused `accessibility` and `rest-graphql-debug`, local CLI references, and disabled Context7/Sentry MCP opt-ins. Excluded superseded commit `c543c36` (superseded by PR #49).
+
 - Recovered PR #38 onto `main`: added six reviewed Three.js skills across ten Agency profiles for code-authored browser games (scene setup, procedural geometry, lighting, performance, gameplay systems, and UI).
 
 - Recovered PR #37 onto `main`: added 12 reviewed game-production skills and local tool workflows to 17 Agency profiles, plus disabled, role-specific Godot MCP templates with a pinned source build and patch removing generic runtime evaluation. See `docs/AGENCY_GAME_DEVELOPMENT.md`.
