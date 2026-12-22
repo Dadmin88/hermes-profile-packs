@@ -22,6 +22,11 @@ Every profile must contain:
 
 A skill file begins with YAML frontmatter containing a matching `name` and useful `description`, followed by a concrete procedure or operating guidance.
 
+When a skill's procedure depends on how a team works, such as its code host or
+repository layout, that difference is a declared setting rather than an
+assumption, and required access is a declared prerequisite:
+`docs/PORTABLE_SKILLS.md`. A skill that works the same everywhere needs neither.
+
 ## Curated native personalities
 
 Every profile ships a native, profile-specific personality in addition to

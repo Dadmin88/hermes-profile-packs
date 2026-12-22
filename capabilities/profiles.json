@@ -3805,6 +3805,7 @@
         "architecture-review",
         "dependency-boundaries",
         "failure-mode-analysis",
+        "fresh-main-evidence",
         "interface-design",
         "migration-design",
         "technical-research"
