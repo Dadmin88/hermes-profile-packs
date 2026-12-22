@@ -8,6 +8,8 @@ A pack owns a stable prefix. Every profile directory and `distribution.yaml` nam
 - Hermes Council: `council-*`
 - Hermes Academy: `academy-*`
 
+`packs.json` is the registry of packs. The installer and the README counts read it, so a further pack is listed, recommended and installed once it has an entry there with `name`, `path`, `namespace`, `manifest` and `purpose`, and its own `install.py`. Two optional fields serve packs beyond the three above: `display_name`, and `hints`, the words in a request that point to the pack.
+
 Names use lowercase kebab-case and are treated as public API once released.
 
 ## Required profile files

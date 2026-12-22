@@ -4,6 +4,10 @@ All notable changes to Hermes Profile Packs will be documented here.
 
 ## Unreleased
 
+### Pack registry
+
+- `install.py` and `scripts/update_readme_counts.py` read the packs from `packs.json` instead of a fixed list of three. A pack may carry its own `display_name` and recommendation `hints` there. Nothing changes for Agency, Council and Academy.
+
 ### Reference-guided game development
 
 - Bundled the complete MIT-licensed `reference-to-game` toolkit and attribution in six specialist Agency profiles (Game Designer, Godot Engineer, Fullstack Engineer, Level Designer, Technical Artist, Art Director). Kept it on demand with no new automatic provider, paid-generation, or profile permission grants; retained the existing distribution identities and used the reviewed on-demand capability materializer.
