@@ -6,6 +6,8 @@ All notable changes to Hermes Profile Packs will be documented here.
 
 ### Game development capabilities
 
+- Recovered PR #38 onto `main`: added six reviewed Three.js skills across ten Agency profiles for code-authored browser games (scene setup, procedural geometry, lighting, performance, gameplay systems, and UI).
+
 - Recovered PR #37 onto `main`: added 12 reviewed game-production skills and local tool workflows to 17 Agency profiles, plus disabled, role-specific Godot MCP templates with a pinned source build and patch removing generic runtime evaluation. See `docs/AGENCY_GAME_DEVELOPMENT.md`.
 
 ### Pack registry

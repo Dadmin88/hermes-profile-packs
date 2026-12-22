@@ -137,6 +137,10 @@
         {
           "name": "create-game-assets",
           "reason": "Check source provenance and produce import-ready game assets."
+        },
+        {
+          "name": "threejs-materials-lighting",
+          "reason": "Build readable lighting, materials and shadows in Three.js."
         }
       ],
       "plugins": [],
@@ -186,6 +190,14 @@
         {
           "name": "create-game-assets",
           "reason": "Check source provenance and produce import-ready game assets."
+        },
+        {
+          "name": "threejs-geometry",
+          "reason": "Build code-authored primitives, custom geometry and repeated props with instancing."
+        },
+        {
+          "name": "threejs-materials-lighting",
+          "reason": "Build readable lighting, materials and shadows in Three.js."
         }
       ],
       "plugins": [],
@@ -1303,6 +1315,18 @@
         {
           "name": "create-game-assets",
           "reason": "Check source provenance and produce import-ready game assets."
+        },
+        {
+          "name": "threejs-scene-setup",
+          "reason": "Set up and diagnose a scene, camera, responsive renderer and frame loop."
+        },
+        {
+          "name": "threejs-geometry",
+          "reason": "Build code-authored primitives, custom geometry and repeated props with instancing."
+        },
+        {
+          "name": "threejs-materials-lighting",
+          "reason": "Build readable lighting, materials and shadows in Three.js."
         }
       ],
       "plugins": [],
@@ -1399,6 +1423,22 @@
         {
           "name": "test-driven-development",
           "reason": "Implementation work benefits from root-cause debugging, regression evidence, and version-specific library documentation."
+        },
+        {
+          "name": "threejs-scene-setup",
+          "reason": "Set up and diagnose a scene, camera, responsive renderer and frame loop."
+        },
+        {
+          "name": "threejs-gameplay-systems",
+          "reason": "Build and test a playable loop with code-owned input, camera, collisions, state and encounters."
+        },
+        {
+          "name": "threejs-performance",
+          "reason": "Measure frame time, draw calls, pixel cost and resource lifetime."
+        },
+        {
+          "name": "threejs-game-ui-designer",
+          "reason": "Design and validate browser-game HUDs, menus, overlays and touch or keyboard states."
         }
       ],
       "plugins": [],
@@ -1481,6 +1521,10 @@
         {
           "name": "game-feel",
           "reason": "Tune input response, timing and feedback using playable evidence."
+        },
+        {
+          "name": "threejs-gameplay-systems",
+          "reason": "Build and test a playable loop with code-owned input, camera, collisions, state and encounters."
         }
       ],
       "plugins": [],
@@ -1963,6 +2007,18 @@
         {
           "name": "godot-tilemap",
           "reason": "Paint and validate TileMapLayer terrain, collision and navigation."
+        },
+        {
+          "name": "threejs-scene-setup",
+          "reason": "Set up and diagnose a scene, camera, responsive renderer and frame loop."
+        },
+        {
+          "name": "threejs-geometry",
+          "reason": "Build code-authored primitives, custom geometry and repeated props with instancing."
+        },
+        {
+          "name": "threejs-gameplay-systems",
+          "reason": "Build and test a playable loop with code-owned input, camera, collisions, state and encounters."
         }
       ],
       "plugins": [],
@@ -3095,6 +3151,18 @@
         {
           "name": "godot-gdscript-headless-testing",
           "reason": "Run bounded headless GDScript checks and verify failure exit codes."
+        },
+        {
+          "name": "threejs-scene-setup",
+          "reason": "Set up and diagnose a scene, camera, responsive renderer and frame loop."
+        },
+        {
+          "name": "threejs-gameplay-systems",
+          "reason": "Build and test a playable loop with code-owned input, camera, collisions, state and encounters."
+        },
+        {
+          "name": "threejs-performance",
+          "reason": "Measure frame time, draw calls, pixel cost and resource lifetime."
         }
       ],
       "plugins": [],
@@ -3867,6 +3935,22 @@
         {
           "name": "godot-shaders",
           "reason": "Author and verify Godot canvas and spatial shaders."
+        },
+        {
+          "name": "threejs-scene-setup",
+          "reason": "Set up and diagnose a scene, camera, responsive renderer and frame loop."
+        },
+        {
+          "name": "threejs-geometry",
+          "reason": "Build code-authored primitives, custom geometry and repeated props with instancing."
+        },
+        {
+          "name": "threejs-materials-lighting",
+          "reason": "Build readable lighting, materials and shadows in Three.js."
+        },
+        {
+          "name": "threejs-performance",
+          "reason": "Measure frame time, draw calls, pixel cost and resource lifetime."
         }
       ],
       "plugins": [],
@@ -4060,6 +4144,14 @@
         {
           "name": "godot-export",
           "reason": "Validate preset-driven Godot exports and headless build commands."
+        },
+        {
+          "name": "threejs-scene-setup",
+          "reason": "Set up and diagnose a scene, camera, responsive renderer and frame loop."
+        },
+        {
+          "name": "threejs-performance",
+          "reason": "Measure frame time, draw calls, pixel cost and resource lifetime."
         }
       ],
       "plugins": [
@@ -4190,6 +4282,10 @@
         {
           "name": "godot-ui-control",
           "reason": "Lay out responsive Godot HUDs and verify keyboard or controller focus."
+        },
+        {
+          "name": "threejs-game-ui-designer",
+          "reason": "Design and validate browser-game HUDs, menus, overlays and touch or keyboard states."
         }
       ],
       "plugins": [],
