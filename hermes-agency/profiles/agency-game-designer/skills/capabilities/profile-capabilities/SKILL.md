@@ -17,6 +17,7 @@ Retain specialist workflows; supplemental skills add a distinct evidence, artifa
 - `creative-ideation`: Structured ideation methods complement craft-specific procedures without introducing external services.
 - `reference-to-game`: Design playable loops from visual/gameplay references while preserving art-direction contracts.
 - `game-feel`: Tune input response, timing and feedback using playable evidence.
+- `threejs-gameplay-systems`: Build and test a playable loop with code-owned input, camera, collisions, state and encounters.
 
 ## Local tools
 
