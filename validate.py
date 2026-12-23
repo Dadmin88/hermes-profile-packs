@@ -147,6 +147,14 @@ def main() -> int:
     except (ValueError, KeyError, OSError) as exc:
         errors.append(f"capability validation failed: {exc}")
 
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import skill_security
+    sec_result = skill_security.validate_repository(ROOT)
+    for finding in sec_result.blocked:
+        errors.append(f"skill security: {finding.format()}")
+
     readme_count_check = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "update_readme_counts.py"), "--check"],
         cwd=ROOT,

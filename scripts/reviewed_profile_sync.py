@@ -25,6 +25,8 @@ from uuid import uuid4
 
 import yaml
 
+from skill_security import format_findings, load_lock_index, load_seed_shadows, validate_skill_unit
+
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_INSTALLED = Path.home() / ".hermes/profiles"
 DEFAULT_BACKUPS = Path.home() / ".hermes/backups/reviewed-profile-sync"
@@ -155,7 +157,10 @@ def build(source: Path, installed: Path, profile: str | None, requested: list[st
         raise ValueError("--unit requires --profile")
     if requested and len(requested) != len(set(requested)):
         raise ValueError("duplicate --unit selection")
+    lock_index = load_lock_index(source)
+    seed_shadows = load_seed_shadows(source)
     units_out = []
+    blocked_all = []
     skip = Counter()
     for name in names:
         source_dir = roster[name]
@@ -170,8 +175,13 @@ def build(source: Path, installed: Path, profile: str | None, requested: list[st
         for unit in selections:
             if unit not in candidates:
                 raise ValueError(f"unknown source unit for {name}: {unit}")
+            raw_files = unit_files(source_dir, unit, candidates[unit])
+            sec = validate_skill_unit(source, source_dir, unit, raw_files, lock_index=lock_index, seed_shadows=seed_shadows)
+            if not sec.ok:
+                blocked_all.extend(sec.blocked)
+                continue
             files = []
-            for rel, fresh, mode in unit_files(source_dir, unit, candidates[unit]):
+            for rel, fresh, mode in raw_files:
                 target = no_symlink_path(target_dir, rel)
                 previous = read_optional_file(target)
                 state = "add" if previous is None else "same" if previous == fresh else "replace"
@@ -184,8 +194,11 @@ def build(source: Path, installed: Path, profile: str | None, requested: list[st
             units_out.append({
                 "profile": name, "unit": unit, "files": files,
                 "source_manifest_sha": sha((source_dir / "distribution.yaml").read_bytes()),
-                "installed_manifest_sha": sha((target_dir / "distribution.yaml").read_bytes())
+                "installed_manifest_sha": sha((target_dir / "distribution.yaml").read_bytes()),
+                "security_review": [f.to_dict() for f in sec.review],
             })
+    if blocked_all:
+        raise ValueError("static security validation failed:\n" + format_findings(blocked_all))
     return units_out, skip
 
 
@@ -210,12 +223,22 @@ def summary(units, skip, selected):
                 "profile": unit["profile"], "unit": unit["unit"],
                 "replace": count["replace"], "add": count["add"], "same": count["same"]
             })
+    review_findings = [
+        {**f, "profile": u["profile"]}
+        for u in units for f in u.get("security_review", [])
+    ]
     return {
         "mode": "preview", "matched_profiles": len({u["profile"] for u in units}),
         "units_seen": len(units), "files": dict(counts),
         "skipped_profiles": dict(skip), "units": per_unit[:25],
         "units_truncated": len(per_unit) > 25,
         "plan_sha256": fingerprint(units) if selected else None,
+        "security": {
+            "status": "review" if review_findings else "ok",
+            "review_count": len(review_findings),
+            "review_findings": review_findings[:25],
+            "review_truncated": len(review_findings) > 25,
+        },
     }
 
 
