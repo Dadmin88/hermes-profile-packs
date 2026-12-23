@@ -162,6 +162,13 @@ def main() -> int:
     if readme_count_check.returncode:
         errors.append("README profile counts are stale or could not be verified")
 
+    settings_check = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "check_skill_settings.py")],
+        cwd=ROOT,
+    )
+    if settings_check.returncode:
+        errors.append("a skill setting does not follow docs/PORTABLE_SKILLS.md")
+
     for path in ROOT.rglob("*"):
         if path.is_symlink() or not path.is_file() or ".git" in path.parts or "__pycache__" in path.parts or path.suffix == ".pyc":
             continue

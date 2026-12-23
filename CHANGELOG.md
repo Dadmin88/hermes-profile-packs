@@ -20,6 +20,11 @@ All notable changes to Hermes Profile Packs will be documented here.
 
 - Bundled the complete MIT-licensed `reference-to-game` toolkit and attribution in six specialist Agency profiles (Game Designer, Godot Engineer, Fullstack Engineer, Level Designer, Technical Artist, Art Director). Kept it on demand with no new automatic provider, paid-generation, or profile permission grants; retained the existing distribution identities and used the reviewed on-demand capability materializer.
 
+### Portable skill settings
+
+- Added a convention for skills whose procedure depends on how a team works: native Hermes settings from one shared registry, and prerequisites that stop the skill cleanly (`docs/PORTABLE_SKILLS.md`). `scripts/check_skill_settings.py` checks only the skills that declare settings.
+- Added `fresh-main-evidence` to the software architect as the first skill that uses it.
+
 ### Reviewed installed-profile content updates
 
 - Added an optional, read-only-first source sync for individually approved SOUL and skill packages, with exact-file-hash approval, private atomic backups and guarded rollback. The command preserves user-added skills and leaves installed configuration, manifests, runtime state and profile versions untouched. Unlike native `hermes profile update`, it never bulk-overwrites locally different content.
