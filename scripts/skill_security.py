@@ -772,6 +772,33 @@ def load_lock_index(source_root: Path) -> dict[str, dict]:
     return index
 
 
+def load_seed_shadows(source_root: Path) -> dict[str, set[str]]:
+    """Load profile-owned seed_shadow destinations from capabilities/profiles.json."""
+    profiles_path = source_root / "capabilities" / "profiles.json"
+    if not profiles_path.is_file():
+        return {}
+    raw = json.loads(profiles_path.read_text(encoding="utf-8"))
+    profiles = raw.get("profiles", []) if isinstance(raw, dict) else []
+    shadows: dict[str, set[str]] = {}
+    if not isinstance(profiles, list):
+        return shadows
+    for item in profiles:
+        if not isinstance(item, dict):
+            continue
+        pname = item.get("profile")
+        entries = item.get("seed_shadows")
+        if not isinstance(pname, str) or not isinstance(entries, list):
+            continue
+        dests = {
+            e["destination"].strip("/")
+            for e in entries
+            if isinstance(e, dict) and isinstance(e.get("destination"), str) and e["destination"].strip("/")
+        }
+        if dests:
+            shadows[pname] = dests
+    return shadows
+
+
 def _match_lock_entry(unit: str, lock_index: dict[str, dict]) -> dict | None:
     if unit in lock_index:
         return lock_index[unit]
@@ -843,6 +870,7 @@ def validate_skill_unit(
     unit: str,
     files: Iterable[tuple[str, bytes, int]],
     lock_index: dict[str, dict] | None = None,
+    seed_shadows: dict[str, set[str]] | None = None,
 ) -> ValidationResult:
     """Statically validate a single skill unit (or SOUL.md) before sync.
 
@@ -881,7 +909,15 @@ def validate_skill_unit(
             blocked.append(Finding("block", unit, "capabilities/skills.lock.json", "invalid_lockfile", f"Failed to parse lockfile: {exc}"))
             lock_index = {}
 
-    lock_entry = _match_lock_entry(unit, lock_index or {})
+    if seed_shadows is None and source_root is not None:
+        try:
+            seed_shadows = load_seed_shadows(source_root)
+        except (OSError, json.JSONDecodeError) as exc:
+            blocked.append(Finding("block", unit, "capabilities/profiles.json", "invalid_profiles_registry", f"Failed to parse profiles registry: {exc}"))
+            seed_shadows = {}
+
+    is_seed_shadow = unit.strip("/") in (seed_shadows or {}).get(source_dir.name, set())
+    lock_entry = None if is_seed_shadow else _match_lock_entry(unit, lock_index or {})
     unit_prefix = unit.rstrip("/") + "/"
     seen_skill_files: dict[str, str] = {}
 
@@ -1008,3 +1044,76 @@ def format_findings(findings: Iterable[Finding], max_items: int = 20) -> str:
     if len(items) > max_items:
         lines.append(f"... and {len(items) - max_items} more finding(s)")
     return "\n".join(lines)
+
+
+def _iter_profile_units(profile_dir: Path) -> list[tuple[str, Path]]:
+    units: list[tuple[str, Path]] = []
+    soul = profile_dir / "SOUL.md"
+    if soul.is_file() or soul.is_symlink():
+        units.append(("SOUL.md", soul))
+    skills_root = profile_dir / "skills"
+    if skills_root.is_dir():
+        for skill_md in sorted(skills_root.rglob("SKILL.md")):
+            unit_dir = skill_md.parent
+            rel = unit_dir.relative_to(profile_dir).as_posix()
+            units.append((rel, unit_dir))
+    return units
+
+
+def _read_unit_files(profile_dir: Path, unit: str, path: Path) -> tuple[list[tuple[str, bytes, int]], list[Finding]]:
+    files: list[tuple[str, bytes, int]] = []
+    symlink_findings: list[Finding] = []
+    if path.is_symlink():
+        return files, [Finding("block", unit, unit, "symlink_blocked", "Source unit path is a symlink")]
+    if path.is_file():
+        return [(unit, path.read_bytes(), 0o600)], symlink_findings
+    for item in sorted(path.rglob("*")):
+        rel = item.relative_to(profile_dir).as_posix()
+        if item.is_symlink():
+            symlink_findings.append(Finding("block", unit, rel, "symlink_blocked", "Symlink inside skill directory is not allowed"))
+            continue
+        if item.is_dir():
+            continue
+        files.append((rel, item.read_bytes(), 0o600))
+    return files, symlink_findings
+
+
+def validate_repository(source_root: Path) -> ValidationResult:
+    """Run static security validation across every profile unit in the repository."""
+    blocked: list[Finding] = []
+    review: list[Finding] = []
+    try:
+        lock_index = load_lock_index(source_root)
+    except (OSError, json.JSONDecodeError) as exc:
+        return ValidationResult([Finding("block", "repository", "capabilities/skills.lock.json", "invalid_lockfile", f"Failed to parse lockfile: {exc}")], [])
+    try:
+        seed_shadows = load_seed_shadows(source_root)
+    except (OSError, json.JSONDecodeError) as exc:
+        return ValidationResult([Finding("block", "repository", "capabilities/profiles.json", "invalid_profiles_registry", f"Failed to parse profiles registry: {exc}")], [])
+
+    profiles_path = source_root / "capabilities" / "profiles.json"
+    if not profiles_path.is_file():
+        return ValidationResult(blocked, review)
+    roster = json.loads(profiles_path.read_text(encoding="utf-8")).get("profiles", [])
+    for entry in roster:
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            continue
+        profile_dir = source_root / entry["path"]
+        if not profile_dir.is_dir():
+            continue
+        for unit, target in _iter_profile_units(profile_dir):
+            raw_files, sym_findings = _read_unit_files(profile_dir, unit, target)
+            blocked.extend(sym_findings)
+            if sym_findings and target.is_symlink():
+                continue
+            res = validate_skill_unit(
+                source_root,
+                profile_dir,
+                unit,
+                raw_files,
+                lock_index=lock_index,
+                seed_shadows=seed_shadows,
+            )
+            blocked.extend(res.blocked)
+            review.extend(res.review)
+    return ValidationResult(blocked, review)

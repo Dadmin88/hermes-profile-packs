@@ -25,7 +25,7 @@ from uuid import uuid4
 
 import yaml
 
-from skill_security import format_findings, load_lock_index, validate_skill_unit
+from skill_security import format_findings, load_lock_index, load_seed_shadows, validate_skill_unit
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_INSTALLED = Path.home() / ".hermes/profiles"
@@ -158,6 +158,7 @@ def build(source: Path, installed: Path, profile: str | None, requested: list[st
     if requested and len(requested) != len(set(requested)):
         raise ValueError("duplicate --unit selection")
     lock_index = load_lock_index(source)
+    seed_shadows = load_seed_shadows(source)
     units_out = []
     blocked_all = []
     skip = Counter()
@@ -175,7 +176,7 @@ def build(source: Path, installed: Path, profile: str | None, requested: list[st
             if unit not in candidates:
                 raise ValueError(f"unknown source unit for {name}: {unit}")
             raw_files = unit_files(source_dir, unit, candidates[unit])
-            sec = validate_skill_unit(source, source_dir, unit, raw_files, lock_index=lock_index)
+            sec = validate_skill_unit(source, source_dir, unit, raw_files, lock_index=lock_index, seed_shadows=seed_shadows)
             if not sec.ok:
                 blocked_all.extend(sec.blocked)
                 continue

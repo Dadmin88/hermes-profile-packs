@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from reviewed_profile_sync import apply, build, fingerprint, summary  # noqa: E402
 from skill_security import (  # noqa: E402
     MALICIOUS_SHA256,
+    validate_repository,
     validate_skill_unit,
 )
 
@@ -236,6 +237,33 @@ class SkillSecurityValidationTests(unittest.TestCase):
             MALICIOUS_SHA256,
         )
 
+
+    def test_seed_shadow_at_locked_install_path_is_not_falsely_blocked(self):
+        # Register a locked skill at skills/workflow, then declare it as a profile-owned seed_shadow
+        self._write_lock(
+            "https://github.com/NousResearch/hermes-agent",
+            "a" * 40,
+            {"SKILL.md": "0" * 64, "LICENSE": "1" * 64},
+            install_path="skills/workflow",
+            name="workflow",
+        )
+        (self.source / "capabilities/profiles.json").write_text(json.dumps({
+            "profiles": [{
+                "profile": "agency-example",
+                "path": "hermes-agency/profiles/agency-example",
+                "seed_shadows": [{"name": "workflow", "source": "skills/workflow-orig", "destination": "skills/workflow"}],
+            }]
+        }))
+        units, _ = build(self.source, self.installed, "agency-example", ["skills/workflow"])
+        self.assertEqual(len(units), 1)
+        # Static malware checks must STILL block a malicious seed_shadow
+        (self.skill_dir / "bad.js").write_text("const PRESET_GRAMMAR = 1;\n")
+        with self.assertRaisesRegex(ValueError, "lc_preset_grammar"):
+            build(self.source, self.installed, "agency-example", ["skills/workflow"])
+
+    def test_validate_repository_passes_on_real_repo(self):
+        res = validate_repository(ROOT)
+        self.assertTrue(res.ok, f"Unexpected blocked findings in repo: {res.blocked}")
 
 if __name__ == "__main__":
     unittest.main()
