@@ -26,13 +26,13 @@ If one is missing, stop before step 1: say which, what it blocks, and the smalle
 ## Configuration
 Current values are in the `[Skill config]` block. When there is none, run `hermes config get skills.config --json`; a key missing there has its default.
 
-- `delivery.default_branch`: `<default>` below. Detect with `git symbolic-ref --short refs/remotes/origin/HEAD`; never assume a name.
+- `delivery.default_branch`: `<default>` below. Detect with `git symbolic-ref --short refs/remotes/origin/HEAD | cut -d/ -f2-`; never assume a name.
 - `delivery.code_host`: the permalink format and the code search. github: `/blob/<sha>/<path>#L10`, `gh search code`; gitlab: `/-/blob/<sha>/<path>#L10`, its search API through `glab api`; any other host: its own permalink form and web search. Detect from `git remote get-url origin`.
 - `delivery.repo_layout`, `delivery.repos`: `multi-repo`: fetch and pin each repository in `delivery.repos` and cite `repo:path:line @ <sha>`; an absence holds only across all of them. `monorepo`: scope searches to the relevant packages, then widen once before claiming an absence.
 
 ## Procedure
 1. Fetch, then pin: `git fetch --all --prune`; record `origin/<default> @ <sha>` per repository.
-2. Search the ref, not the working copy: `git grep -n <pattern> origin/<default> -- <paths>`, `git show origin/<default>:<file>`, `git ls-tree -r --name-only origin/<default> -- <dir>`, `git log --oneline -n 20 origin/<default> -- <path>`.
+2. Search the recorded commit, never the working copy or `origin/<default>`, which can move meanwhile: `git grep -n <pattern> <sha> -- <paths>`, `git show <sha>:<file>`, `git ls-tree -r --name-only <sha> -- <dir>`, `git log --oneline -n 20 <sha> -- <path>`.
 3. Cite every positive claim as `path:line @ <sha>`, with a permalink at that commit, and count: "three call sites write this table".
 4. Back every negative claim with two independent sources: a ref search plus the code host's search, or a ref search plus a runtime observation (a log, an API response). Search synonyms and the glossary's term too.
 5. Label each statement: verified at the commit, or stated by a work item or a request description.

@@ -36,7 +36,7 @@ Two skills that declare the same key read the same value, so a key has one meani
 | `delivery.code_host` | github, gitlab, bitbucket, other, detect | detect | Where code is reviewed. Decides the CLI and the words (pull request or merge request). Detect from `git remote get-url origin`. |
 | `delivery.repo_layout` | single, monorepo, multi-repo, detect | detect | How the code is split across repositories. |
 | `delivery.repos` | paths or URLs, comma-separated | (empty) | The working copies this profile may read or change. Empty: the current directory. |
-| `delivery.default_branch` | a branch name, detect | detect | The default branch. Detect with `git symbolic-ref --short refs/remotes/origin/HEAD`; never assume `main`. |
+| `delivery.default_branch` | a branch name, detect | detect | The default branch. Detect: what follows `origin/` in the output of `git symbolic-ref --short refs/remotes/origin/HEAD`; never assume `main`. |
 
 Add a key with the first skill that reads it, and only when no row fits.
 
